@@ -54,6 +54,7 @@ def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes:
             report("视频"),
             max_bytes,
             expect="video",
+            strict_video=resolved.source == "catalog",
         )
         if warning:
             warnings.append(warning)
@@ -70,6 +71,7 @@ def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes:
                     report(f"图片 {index}"),
                     max_bytes,
                     expect="image",
+                    article=resolved.source == "mp",
                 )
                 saved_images += 1
                 if warning:
@@ -126,6 +128,8 @@ def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes:
 
 
 def _folder_name(resolved: Resolved) -> str:
+    if resolved.source == "mp":
+        return sanitize_filename(f"公众号_{resolved.title[:40]}_{resolved.short_id}")
     author = sanitize_filename(resolved.author, "")
     if author:
         return sanitize_filename(f"{author}_{resolved.short_id}", resolved.short_id)
@@ -143,10 +147,17 @@ def _allocate_dir(root: Path, name: str) -> Path:
     return candidate
 
 
-def _save_one(url, dest: Path, root: Path, kind: str, files: list, on_progress, max_bytes: int, expect: str) -> str | None:
+def _save_one(url, dest: Path, root: Path, kind: str, files: list, on_progress, max_bytes: int, expect: str, article=False, strict_video=False) -> str | None:
     part = dest.with_name(dest.name + ".part")
-    download_stream(url, part, MEDIA_HEADERS, on_progress=on_progress, max_bytes=max_bytes)
+    headers = dict(MEDIA_HEADERS, Referer="https://mp.weixin.qq.com/") if article else MEDIA_HEADERS
+    download_stream(url, part, headers, on_progress=on_progress, max_bytes=max_bytes)
     warning, ext = _sniff(part, expect)
+    if strict_video and warning:
+        part.unlink(missing_ok=True)
+        raise DownloadError("视频地址未返回 MP4")
+    if article and (warning or ext == ".mp4"):
+        part.unlink(missing_ok=True)
+        raise DownloadError("返回内容不是支持的图片格式")
     if expect == "video" and warning:
         dest = dest.with_name("video.bin")
     elif ext:

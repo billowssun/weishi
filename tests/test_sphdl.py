@@ -265,7 +265,7 @@ class WebTests(unittest.TestCase):
     def test_page_status_cookie_and_download(self):
         code, body = self.request("/")
         self.assertEqual(code, 200)
-        self.assertIn("视频号下载".encode(), body)
+        self.assertIn("微拾".encode(), body)
         self.assertIn("微信扫码登录".encode(), body)
         self.assertIn(b"(png|jpeg)", body)
         self.assertNotIn(b"cdn.jsdelivr", body)

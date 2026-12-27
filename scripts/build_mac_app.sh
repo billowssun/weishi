@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP="$ROOT/视频号下载.app"
+APP="$ROOT/微拾.app"
 RES="$APP/Contents/Resources"
 MACOS="$APP/Contents/MacOS"
 ICONSET="$(mktemp -d)/AppIcon.iconset"
@@ -13,9 +13,11 @@ mkdir -p "$MACOS" "$RES" "$ICONSET"
 
 cp "$ROOT/sph.py" "$RES/sph.py"
 rsync -a --exclude '__pycache__' --exclude '*.pyc' "$ROOT/sphdl" "$RES/"
-swiftc -O -o "$MACOS/视频号下载" \
-  -framework Cocoa -framework WebKit \
-  "$ROOT/macos/App.swift"
+for arch in arm64 x86_64; do
+  swiftc -O -target "${arch}-apple-macos12.0" -o "$(dirname "$ICONSET")/$arch" \
+    -framework Cocoa -framework WebKit "$ROOT/macos/App.swift"
+done
+lipo -create "$(dirname "$ICONSET")/arm64" "$(dirname "$ICONSET")/x86_64" -output "$MACOS/微拾"
 
 cat > "$APP/Contents/Info.plist" << 'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -25,7 +27,7 @@ cat > "$APP/Contents/Info.plist" << 'PLIST'
   <key>CFBundleDevelopmentRegion</key>
   <string>zh-Hans</string>
   <key>CFBundleExecutable</key>
-  <string>视频号下载</string>
+  <string>微拾</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
@@ -33,15 +35,15 @@ cat > "$APP/Contents/Info.plist" << 'PLIST'
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>视频号下载</string>
+  <string>微拾</string>
   <key>CFBundleDisplayName</key>
-  <string>视频号下载</string>
+  <string>微拾</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.0</string>
+  <string>1.2.0</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>3</string>
   <key>LSMinimumSystemVersion</key>
   <string>12.0</string>
   <key>NSHighResolutionCapable</key>
@@ -64,8 +66,12 @@ let size = 1024
 let image = NSImage(size: NSSize(width: size, height: size))
 image.lockFocus()
 let rect = NSRect(x: 0, y: 0, width: size, height: size)
-NSColor(calibratedRed: 0.102, green: 0.094, blue: 0.078, alpha: 1).setFill()
+NSColor(calibratedRed: 0.08, green: 0.36, blue: 0.29, alpha: 1).setFill()
 NSBezierPath(roundedRect: rect, xRadius: 224, yRadius: 224).fill()
+let frame = NSBezierPath(roundedRect: NSRect(x: 190, y: 185, width: 644, height: 654), xRadius: 120, yRadius: 120)
+NSColor.white.setStroke()
+frame.lineWidth = 48
+frame.stroke()
 let play = NSBezierPath()
 play.move(to: NSPoint(x: 390, y: 300))
 play.line(to: NSPoint(x: 390, y: 724))
@@ -91,6 +97,6 @@ rm -rf "$(dirname "$ICONSET")"
 xattr -cr "$APP"
 codesign --force --sign - "$APP" >/dev/null
 mkdir -p "$ROOT/dist"
-ditto -c -k --keepParent "$APP" "$ROOT/dist/sph-downloader-macOS.zip"
+ditto -c -k --keepParent "$APP" "$ROOT/dist/Weishi-macOS.zip"
 echo "已生成：$APP"
-echo "已生成：$ROOT/dist/sph-downloader-macOS.zip"
+echo "已生成：$ROOT/dist/Weishi-macOS.zip"

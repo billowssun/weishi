@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>视频号下载</title>
+  <title>微拾</title>
   <style>
     :root {
       --bg: #f3f0ea;
@@ -95,7 +95,7 @@
     .actions label { margin-bottom: 6px; }
     .actions select { width: 220px; padding: 11px 12px; }
     .action-buttons { display: flex; gap: 8px; margin-left: auto; }
-    button, a.button {
+    button, .button {
       border: 0;
       border-radius: 999px;
       padding: 11px 18px;
@@ -109,15 +109,15 @@
       justify-content: center;
       transition: transform 0.15s ease, background 0.15s ease;
     }
-    button:hover, a.button:hover { transform: translateY(-1px); }
-    button.ghost, a.button.ghost {
+    button:hover, .button:hover { transform: translateY(-1px); }
+    button.ghost, .button.ghost {
       background: transparent;
       color: var(--ink);
       box-shadow: inset 0 0 0 1px var(--line);
     }
-    button.ghost:hover, a.button.ghost:hover { background: rgba(255, 255, 255, 0.7); }
+    button.ghost:hover, .button.ghost:hover { background: rgba(255, 255, 255, 0.7); }
     button:disabled { opacity: 0.45; cursor: default; transform: none; }
-    button:focus-visible, a.button:focus-visible, select:focus-visible, textarea:focus-visible {
+    button:focus-visible, .button:focus-visible, select:focus-visible, textarea:focus-visible {
       outline: 2px solid rgba(26, 24, 20, 0.35);
       outline-offset: 2px;
     }
@@ -220,22 +220,64 @@
       .action-buttons button { flex: 1; }
       .stage { margin-left: -16px; margin-right: -16px; border-radius: 18px 18px 0 0; }
     }
-  </style>
+  [hidden]{display:none!important}
+    .tools{display:flex;gap:12px;align-items:center;margin:12px 0;flex-wrap:wrap}
+    .tools label{margin:0;cursor:pointer}
+    #summary{white-space:pre-line;overflow-wrap:anywhere;color:var(--sage);font-size:14px}
+    #queue{max-height:260px;overflow:auto}
+    #queue label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:10px 0;border-top:1px solid var(--line);align-items:center;margin:0}
+    #queue span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #queue small{max-width:180px;overflow-wrap:anywhere}
+    #queue button{min-height:28px;padding:4px 8px;font-size:12px}
+    input[type=checkbox]{accent-color:var(--sage)}
+  .tabs{display:flex;background:#eeeee9;border-radius:14px;padding:4px;margin-bottom:20px}
+    .tabs button{flex:1;border-radius:11px;background:transparent;color:var(--muted);box-shadow:none}
+    .tabs button[aria-pressed=true],#download,#scan{background:#205e4d;color:white}
+    #key{flex:1;min-width:140px;background:white;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}
+    #sources button {padding:8px 12px;font-size:13px}
+    #publisher{display:block;margin-top:14px}
+    #queue label{font-size:14px}
+    #queue input{width:16px;height:16px}
+    #queue{max-height:370px}
+    </style>
 </head>
 <body>
 <main>
   <header>
-    <p class="kicker">只在这台电脑</p>
-    <h1>视频号下载</h1>
-    <p class="sub">贴上分享链接或整段分享文字。能播放的视频会直接出现在下面，文件保存在本机。</p>
+    <p class="kicker">微信媒体采集工具 · 1.2.0</p>
+    <h1>微拾</h1>
+    <p class="sub">视频号作品 · 公众号配图 · 贴图相册</p>
     <p id="save-dir" class="sub"></p>
   </header>
 
   <div class="layout">
     <div class="primary">
       <section class="panel">
-        <label for="link">分享链接</label>
-        <textarea id="link" placeholder="https://weixin.qq.com/sph/……&#10;也可以直接粘贴微信里复制出来的整段文字"></textarea>
+        <div class="tabs">
+          <button id="single" aria-pressed="true">采集指定作品</button>
+          <button id="author" aria-pressed="false">采集作者作品</button>
+        </div>
+        <label id="prompt" for="link">粘贴作品分享链接，支持多条</label>
+        <textarea id="link" placeholder="视频号 · weixin.qq.com/sph/…&#10;公众号 · mp.weixin.qq.com/s/…"></textarea>
+        <div id="directTools" class="tools">
+          <label class="button ghost">导入链接清单<input type="file" id="import" hidden accept=".txt,.json,.csv"></label>
+        </div>
+        <div id="authorTools" hidden>
+          <p class="muted">通过 JustOneAPI 查找作者及绑定账号。查询会向该服务发送作品链接及账号标识，首次查询调用两个接口，分页和补取分享链接可能另计费。密钥只在本窗口使用。</p>
+          <div class="tools">
+            <input id="key" type="password" autocomplete="off" aria-label="JustOneAPI 密钥" placeholder="JustOneAPI 密钥">
+            <button id="scan">查找作者作品</button>
+          </div>
+          <strong id="publisher"></strong>
+          <div class="tools" id="sources"></div>
+        </div>
+        <div id="selection" hidden>
+          <div class="tools"><label><input type="checkbox" id="all"> 全选</label>
+          <select id="kind"><option value="">全部类型</option><option>公众号</option><option>文章</option><option>贴图</option><option>视频号</option></select><small id="counts"></small></div>
+          <div id="queue"></div>
+        </div>
+        <p id="summary" role="status"></p>
+        <button id="stop" class="ghost" hidden>完成当前后停止</button>
         <div class="actions">
           <div class="quality">
             <label for="quality">清晰度</label>
@@ -245,8 +287,8 @@
             </select>
           </div>
           <div class="action-buttons">
-            <button id="preview" class="ghost" type="button">只看信息</button>
-            <button id="download" type="button">下载</button>
+            <button id="preview" class="ghost" type="button">预览</button>
+            <button id="download" type="button">开始采集</button>
           </div>
         </div>
       </section>
@@ -258,7 +300,7 @@
 
     <aside class="panel login">
       <div class="panel-head">
-        <h2>元宝登录</h2>
+        <h2>视频下载登录</h2>
         <span id="cookie-chip" class="chip">检查中</span>
       </div>
       <p class="muted">公开预览通常没有视频地址。用微信扫描页面上的二维码，确认后登录态自动保存。</p>
@@ -387,7 +429,7 @@ function renderCard(meta, extra) {
     author.className = "muted author";
     author.textContent = meta.author || "未知作者";
     wrap.appendChild(author);
-    if (meta.interactions) {
+    if (meta.source !== "mp" && meta.interactions) {
       const counts = document.createElement("div");
       counts.className = "counts";
       [["like", "赞"], ["fav", "收藏"], ["forward", "转发"], ["comment", "评论"]].forEach(([key, label]) => {
@@ -553,60 +595,186 @@ $("clear-cookie").addEventListener("click", async () => {
   }
 });
 
-$("preview").addEventListener("click", async () => {
-  $("preview").disabled = true;
-  renderCard(null, {text: "正在解析…"});
-  try {
-    const meta = await api("/api/preview", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({text: $("link").value})
-    });
-    const hint = meta.has_video ? "已拿到视频地址，可以下载。" : (meta.image_count ? "这是图文，可以下载图片。" : "还没有可下载的媒体。");
-    renderCard(meta, {text: [hint, meta.notice].filter(Boolean).join(" ")});
-  } catch (err) {
-    renderCard(null, {text: err.message, error: true});
-  } finally {
-    $("preview").disabled = false;
-  }
+const post = (path, text, index) => api(path, {
+  method:"POST", headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({text,index,apiKey:authorMode?$("key").value.trim():undefined,quality:$("quality").value})
 });
-
-async function poll(id) {
+let authorMode=false, metadata=new Map();
+let busy = false, stop = false, rows = [];
+function lock(value) {
+  busy = value;
+  for (const id of ["single","author","key","link","quality","preview","download","scan","import","all","kind"])
+    $(id).disabled = value;
+  for (const row of rows) row.check.disabled = value;
+  for(const b of $("sources").children) b.disabled=value || b.dataset.done==="yes";
+  sync();
+}
+const kinds={ARTICLE:"文章",IMAGE:"贴图",VIDEO:"视频号"};
+function sync(){
+  const n=rows.filter(r=>r.check.checked).length;
+  $("counts").textContent="已选 "+n+" / "+rows.length;
+  $("all").checked=n>0 && n===rows.length;
+  $("all").indeterminate=n>0 && n<rows.length;
+  $("download").disabled=busy || ((authorMode || rows.length>0) && !n);
+  $("download").textContent=n?"采集所选 ("+n+")":"开始采集";
+  $("preview").disabled=busy || (authorMode && n!==1);
+}
+function clearList(){
+  metadata.clear();showList([]);$("publisher").textContent="";
+  $("sources").replaceChildren();$("summary").textContent="";
+  renderCard(null,{text:authorMode?"查找作者后，按分类加载作品，勾选后采集。":"粘贴分享链接即可预览或采集。"});
+}
+function setMode(value){
+  authorMode=value;
+  $("authorTools").hidden=!value;
+  $("directTools").hidden=value;
+  $("single").setAttribute("aria-pressed",String(!value));
+  $("author").setAttribute("aria-pressed",String(value));
+  for (const option of $("kind").options) {
+    option.hidden=value?option.value==="公众号":["文章","贴图"].includes(option.value);
+  }
+  $("prompt").textContent=value?"粘贴一条视频号作品或公众号文章的分享链接":"粘贴作品分享链接，支持多条";
+  clearList();
+}
+$("single").onclick=()=>setMode(false);
+$("author").onclick=()=>setMode(true);
+function group(url) {
+  if(metadata.has(url)) return kinds[metadata.get(url).kind];
+  return url.startsWith("https://mp.weixin.qq.com/") ? "公众号" : "视频号";
+}
+function showList(urls,append=false) {
+  if(!append){
+  $("queue").replaceChildren();
+  $("selection").hidden = !urls.length;
+  $("all").checked = true;
+  $("kind").value = "";
+  rows=[]; }
+  $("selection").hidden = !(rows.length || urls.length);
+  rows = rows.concat(urls.map((url,i)=>{
+    const label=document.createElement("label"), check=document.createElement("input");
+    check.type="checkbox"; check.checked=true;
+    const title=document.createElement("span"), state=document.createElement("small");
+    const item=metadata.get(url);
+    check.checked=!authorMode || !$("kind").value || group(url)===$("kind").value;
+    check.onchange=sync;
+    title.textContent=group(url)+" · "+(item?item.title:url);
+    title.title=item?item.account+" · "+item.title:url;
+    state.textContent="待采集";
+    label.append(check,title,state);
+    $("queue").append(label);
+    return {url,check,state,title};
+  }));
+  sync();
+}
+$("kind").onchange=()=>{
+  rows.forEach(r=>r.check.checked=!$("kind").value || group(r.url)===$("kind").value);
+  sync();
+};
+$("all").onchange=()=>{rows.forEach(r=>r.check.checked=$("all").checked);sync()};
+$("link").oninput=clearList;
+$("import").onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file) return;
+  e.target.value="";
+  if(file.size>850000) { $("summary").textContent="清单过大，请分成小于 850 KB 的文件"; return; }
+  $("link").value=await file.text();
+  $("link").oninput();
+  await run("preview");
+};
+async function poll(id,row) {
   for (;;) {
-    const job = await api("/api/job?id=" + encodeURIComponent(id));
-    renderCard(job.meta, {
-      text: job.message,
-      error: job.status === "error",
-      files: job.result && job.result.files,
-      warnings: job.result && job.result.warnings,
-      done: job.bytes_done,
-      total: job.bytes_total
-    });
-    if (job.status === "done" || job.status === "error") return;
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    const job=await api("/api/job?id="+encodeURIComponent(id));
+    if(row) row.state.textContent=job.message;
+    if(job.status==="error") throw new Error(job.message);
+    const extra={text:job.message,files:job.result?.files,warnings:job.result?.warnings,
+      done:job.bytes_done,total:job.bytes_total};
+    renderCard(job.meta,extra);
+    if(job.status==="done") return {meta:job.meta,extra};
+    await new Promise(resolve=>setTimeout(resolve,500));
   }
 }
-
-$("download").addEventListener("click", async () => {
-  $("download").disabled = true;
-  renderCard(null, {text: "正在开始…"});
+async function run(mode,index) {
+  if(busy) return;
+  lock(true); stop=false;
+  const info=$("summary"), text=$("link").value.trim();
   try {
-    const started = await api("/api/download", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({text: $("link").value, quality: $("quality").value})
-    });
-    await poll(started.id);
-  } catch (err) {
-    renderCard(null, {text: err.message, error: true});
-  } finally {
-    $("download").disabled = false;
-  }
-});
-
-refreshStatus().then((status) => {
-  if (status && !status.ready) beginQr(false);
-});
+    if(!text) throw new Error("请先粘贴链接");
+    if(mode==="scan" || mode==="more") {
+      if(!$("key").value.trim()) throw new Error("作者查询需要 JustOneAPI 密钥。元宝登录仅用于视频下载。");
+      info.textContent=mode==="scan"?"正在从作品识别作者及关联账号…":"正在加载作品…";
+      const data=await post(mode==="scan"?"/api/discover":"/api/more",text,index);
+      if(mode==="scan") {metadata.clear();renderCard(null,{text:"选择一条预览，或勾选多条采集。"});}
+      for(const item of data.rows) metadata.set(item.url,item);
+      showList(data.rows.map(item=>item.url),mode==="more");
+      $("publisher").textContent=data.author+" · 已加载 "+rows.length+" 条";
+      $("sources").replaceChildren();
+      data.sources.forEach((source,i)=>{
+        const b=document.createElement("button");b.className="ghost";
+        b.textContent=source.name+" · "+kinds[source.kind]+(source.done?" 已到底":" 加载一页");
+        b.dataset.done=source.done?"yes":"no";
+        b.onclick=()=>run("more",i);
+        $("sources").append(b);
+      });
+      info.textContent=data.rows.length?"本页新增 "+data.rows.length+" 条，可继续加载或勾选采集。":"本页没有新的可采集作品。";
+      return;
+    }
+    if(!rows.length) {
+      const urls=(await post("/api/links",text)).links;
+      if(urls.length>1) showList(urls);
+      if(mode==="preview" && rows.length) {
+        info.textContent="已去重，共 "+rows.length+" 条。勾选一条可查看详情。"; return;
+      }
+      if(!urls.length && /mp\.weixin\.qq\.com|channels\.weixin\.qq\.com/.test(text))
+        throw new Error("请从微信复制作品分享链接");
+      if(urls.length===1) showList(urls);
+    }
+    if(!rows.length && /^(?:\[|\{)/.test(text)) throw new Error("清单里没有识别到作品链接");
+    const selected=rows.length ? rows.filter(r=>r.check.checked) : [{url:text}];
+    if(!selected.length) throw new Error("请勾选要采集的作品");
+    if(mode==="preview") {
+      if(selected.length>1) throw new Error("请勾选一条查看详情，或直接批量采集");
+      info.textContent="正在读取…";
+      const meta=await post("/api/preview",selected[0].url);
+      renderCard(meta,{text:meta.notice || (meta.has_video?"可下载视频":"已识别 "+meta.image_count+" 张图片")});
+      info.textContent=""; return;
+    }
+    lock(true);
+    $("stop").hidden=selected.length<2;
+    let ok=0, failed=0, partial=0;
+    for(const row of selected) {
+      if(stop) break;
+      info.textContent="正在采集 "+(ok+failed+1)+" / "+selected.length;
+      if(row.state) row.state.textContent="正在解析";
+      try {
+        const {id}=await post("/api/download",row.url);
+        const {meta,extra}=await poll(id,row);
+        if(row.state) {
+          row.title.textContent=group(row.url)+" · "+(meta?.title || row.url);
+          const view=document.createElement("button");
+          view.className="ghost";
+          view.textContent=extra.warnings?.length?"查看警告":"查看结果";
+          view.onclick=e=>{e.preventDefault();renderCard(meta,extra)};
+          row.state.replaceChildren(view);
+        }
+        if(extra.warnings?.length) partial++;
+        row.check && (row.check.checked=false);
+        ok++;
+      } catch(err) {
+        failed++;
+        if(row.state) row.state.textContent=err.message;
+        renderCard(null,{text:err.message,error:true});
+      }
+    }
+    info.textContent="已保存 "+ok+" 条（含警告 "+partial+" 条） · 失败 "+failed+" 条 · 未执行 "+(selected.length-ok-failed)+" 条";
+  } catch(err) {info.textContent=err.message}
+  finally {lock(false); $("stop").hidden=true}
+}
+$("preview").onclick=()=>run("preview");
+$("scan").onclick=()=>run("scan");
+$("download").onclick=()=>run("download");
+$("stop").onclick=()=>{stop=true;$("summary").textContent="当前作品完成后停止"};
+setMode(false);
+refreshStatus();
 </script>
 </body>
 </html>

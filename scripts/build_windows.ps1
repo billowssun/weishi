@@ -1,8 +1,8 @@
 # 在 Windows 上打出可双击的窗口程序。需要已安装 .NET 8 SDK。
 $ErrorActionPreference = "Stop"
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..")
-$Stage = Join-Path $Root "dist\视频号下载-Windows"
-$Zip = Join-Path $Root "dist\sph-downloader-Windows.zip"
+$Stage = Join-Path $Root "dist\微拾-Windows"
+$Zip = Join-Path $Root "dist\Weishi-Windows.zip"
 
 if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null

@@ -17,7 +17,7 @@ internal static class Program
 
 internal sealed class MainForm : Form
 {
-    private const int Port = 8765;
+    private int Port = 8765;
     private readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     private readonly string _saveDir;
     private Process? _server;
@@ -25,7 +25,7 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "视频号下载";
+        Text = "微拾";
         Width = 1100;
         Height = 760;
         MinimumSize = new Size(880, 640);
@@ -65,7 +65,7 @@ internal sealed class MainForm : Form
         {
             MessageBox.Show(
                 "需要本机已安装 Python 3、Google Chrome，以及 Microsoft Edge WebView2。\n\n" + ex.Message,
-                "视频号下载"
+                "微拾"
             );
             Close();
         }
@@ -89,9 +89,9 @@ internal sealed class MainForm : Form
 
     private void StartServer()
     {
-        if (PortOpen())
+        while (PortOpen())
         {
-            return;
+            if (++Port > 8865) throw new InvalidOperationException("本机端口已占用，请关闭旧版微拾");
         }
         var python = FindPython() ?? throw new InvalidOperationException("没有找到 Python 3。请先从 python.org 安装，并勾选 Add python.exe to PATH。");
         var root = AppContext.BaseDirectory;
@@ -185,7 +185,7 @@ internal sealed class MainForm : Form
         });
     }
 
-    private static bool PortOpen()
+    private bool PortOpen()
     {
         try
         {

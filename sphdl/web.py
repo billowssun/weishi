@@ -14,8 +14,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from sphdl.auth import ENV_COOKIE, cookie_status, default_cookie_file, read_cookie_file, save_cookie, validate_cookie
+from sphdl.authors import Catalog
+from sphdl.collect import article, links, resolve_article
 from sphdl.download import DEFAULT_MAX_BYTES, save_media
-from sphdl.errors import SphError
+from sphdl.errors import DownloadError, SphError
 from sphdl.qr_login import QrLogin, public_error
 from sphdl.resolve import resolve_link
 
@@ -32,6 +34,8 @@ class App:
         self.max_bytes = max_bytes
         self.login_factory = login_factory or QrLogin
         self.cookie_memory: str | None = None
+        self.catalog = Catalog()
+        self.catalog_lock = threading.Lock()
         self.jobs: dict[str, Job] = {}
         self.job_order: list[str] = []
         self.lock = threading.Lock()
@@ -89,10 +93,20 @@ class App:
         info["download_dir"] = str(self.download_dir)
         return info
 
-    def preview(self, text: str) -> dict:
-        return self.resolver(text, self.cookie(), "h264").to_public_dict()
+    def resolve_item(self, text, quality, token=""):
+        if text.startswith("work:"):
+            result = self.catalog.video(text, token)
+            if not isinstance(result, str):
+                return result
+            text = result
+        if article(text.strip()):
+            return resolve_article(text.strip())
+        return self.resolver(text, self.cookie(), quality)
 
-    def start_download(self, text: str, quality: str) -> str:
+    def preview(self, text: str, token="") -> dict:
+        return self.resolve_item(text, "h264", token).to_public_dict()
+
+    def start_download(self, text: str, quality: str, token="") -> str:
         if quality not in {"h264", "h265", "auto"}:
             quality = "h264"
         if quality == "auto":
@@ -104,7 +118,7 @@ class App:
             while len(self.job_order) > 30:
                 old = self.job_order.pop(0)
                 self.jobs.pop(old, None)
-        threading.Thread(target=self._run_job, args=(job, text, quality), daemon=True).start()
+        threading.Thread(target=self._run_job, args=(job, text, quality, token), daemon=True).start()
         return job.id
 
     def job_snapshot(self, job_id: str) -> dict | None:
@@ -113,10 +127,10 @@ class App:
             return None
         return job.snapshot()
 
-    def _run_job(self, job: Job, text: str, quality: str) -> None:
+    def _run_job(self, job: Job, text: str, quality: str, token="") -> None:
         try:
             job.update(status="running", message="正在解析")
-            resolved = self.resolver(text, self.cookie(), quality)
+            resolved = self.resolve_item(text, quality, token)
             job.update(meta=resolved.to_public_dict(), message="正在下载")
 
             def progress(label: str, done: int, total: int) -> None:
@@ -126,7 +140,15 @@ class App:
                     message = f"{label} {done // 1024} KB"
                 job.update(message=message, bytes_done=done, bytes_total=total)
 
-            result = self.saver(resolved, self.download_dir, on_progress=progress, max_bytes=self.max_bytes)
+            try:
+                result = self.saver(resolved, self.download_dir, on_progress=progress, max_bytes=self.max_bytes)
+            except DownloadError:
+                if resolved.source != "catalog":
+                    raise
+                job.update(message="视频直链不可用，正在重新获取作品分享链接")
+                share = self.catalog.video(text, token, share_only=True)
+                resolved = self.resolver(share, self.cookie(), quality)
+                result = self.saver(resolved, self.download_dir, on_progress=progress, max_bytes=self.max_bytes)
             job.update(status="done", message="已保存", result=_public_result(result), meta=result.get("meta"))
         except SphError as exc:
             job.update(status="error", message=str(exc), error=str(exc))
@@ -276,13 +298,30 @@ def make_handler(app: App):
             if path == "/api/login/qr":
                 self._json(200, app.start_qr(bool(payload.get("restart"))))
                 return
+            token = str(payload.get("apiKey") or "")
+            if path in {"/api/links", "/api/discover", "/api/more"}:
+                if self.headers.get_content_type() != "application/json":
+                    raise SphError("请通过微拾提交链接")
+                text = str(payload.get("text") or "")
+                if path == "/api/links":
+                    self._json(200, {"links":links(text)})
+                    return
+                with app.catalog_lock:
+                    if path == "/api/discover":
+                        catalog = Catalog()
+                        response = catalog.start(text, token)
+                        app.catalog = catalog
+                    else:
+                        response = app.catalog.page(token, payload.get("index"))
+                self._json(200, response)
+                return
             if path == "/api/preview":
-                self._json(200, app.preview(str(payload.get("text") or "")))
+                self._json(200, app.preview(str(payload.get("text") or ""), token))
                 return
             if path == "/api/download":
                 text = str(payload.get("text") or "")
                 quality = str(payload.get("quality") or "h264")
-                job_id = app.start_download(text, quality)
+                job_id = app.start_download(text, quality, token)
                 self._json(200, {"id": job_id})
                 return
             self._json(404, {"error": "没有这个地址"})
@@ -428,7 +467,7 @@ def serve(app: App, port: int) -> None:
     print("只监听本机。按 Ctrl+C 停止。")
 
     def _stop(signum, frame):
-        httpd.shutdown()
+        threading.Thread(target=httpd.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)

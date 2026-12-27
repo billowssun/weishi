@@ -1,12 +1,12 @@
 import Cocoa
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKDownloadDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     private var window: NSWindow?
     private var webView: WKWebView?
     private var server: Process?
     private var ownsServer = false
-    private let port = 8765
+    private var port = 8765
     private lazy var pageURL = URL(string: "http://127.0.0.1:\(port)/")!
     private lazy var saveDirectory: URL = {
         let url = FileManager.default.homeDirectoryForCurrentUser
@@ -69,14 +69,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.begin { result in completionHandler(result == .OK ? panel.urls : nil) }
+    }
+
     private func installMenu() {
         let main = NSMenu()
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let appMenu = NSMenu()
-        appMenu.addItem(NSMenuItem(title: "退出视频号下载", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenu.addItem(NSMenuItem(title: "退出微拾", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         appItem.submenu = appMenu
 
+        let editItem = NSMenuItem()
+        main.addItem(editItem)
+        let edit = NSMenu(title: "编辑")
+        for (name, action, key) in [("剪切","cut:","x"), ("复制","copy:","c"), ("粘贴","paste:","v"), ("全选","selectAll:","a")] {
+            edit.addItem(NSMenuItem(title: name, action: Selector(action), keyEquivalent: key))
+        }
+        editItem.submenu = edit
         let viewItem = NSMenuItem()
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "显示")
@@ -94,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private func makeWindow() {
         let web = WKWebView(frame: .zero)
         web.navigationDelegate = self
+        web.uiDelegate = self
         web.setValue(false, forKey: "drawsBackground")
         webView = web
 
@@ -103,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             backing: .buffered,
             defer: false
         )
-        window.title = "视频号下载"
+        window.title = "微拾"
         window.minSize = NSSize(width: 880, height: 640)
         window.backgroundColor = NSColor(calibratedRed: 0.953, green: 0.941, blue: 0.918, alpha: 1)
         window.contentView = web
@@ -137,7 +152,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func startServerIfNeeded() throws {
-        if portOpen() { return }
+        while portOpen() {
+            guard port < 8865 else {
+                throw NSError(domain: "Weishi", code: 1, userInfo: [NSLocalizedDescriptionKey: "本机端口已占用，请关闭旧版微拾"])
+            }
+            port += 1
+        }
         guard let python = pythonPath() else {
             throw CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey: "没有找到 Python 3。请先安装 Xcode 命令行工具，或从 python.org 安装 Python。"])
         }
