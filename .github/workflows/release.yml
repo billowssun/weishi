@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   macos:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v1.0.0]'))
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v2.0.0]'))
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -22,10 +22,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: macos
-          path: dist/sph-downloader-macOS.zip
+          path: dist/Weishi-macOS.zip
 
   windows:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v1.0.0]'))
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release v2.0.0]'))
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/sph-downloader-Windows.zip
+          path: dist/Weishi-Windows.zip
 
   publish:
     needs: [macos, windows]
@@ -55,9 +55,9 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
           else
-            TAG="v1.0.0"
+            TAG="v2.0.0"
           fi
-          NOTES="macOS 与 Windows 的窗口安装包。解压后双击「视频号下载」。窗口在软件自己里面打开，不会跳到浏览器。视频分别保存在「影片」或「视频」文件夹里的「视频号下载」。本机需要 Python 3 和 Google Chrome。Windows 还需要 Microsoft Edge WebView2 运行库。"
+          NOTES="微拾 2.0.0 · 微信媒体采集工作台（macOS 与 Windows 双平台独立窗口安装包）。支持视频号单篇/批量/主页自动捕获、公众号文章配图与整号贴图相册批量采集、后台任务队列与本地素材库。本机需要 Python 3 和 Google Chrome；Windows 需 Microsoft Edge WebView2 运行库。"
           shopt -s nullglob
           files=(dist/*.zip)
           if ((${#files[@]} == 0)); then

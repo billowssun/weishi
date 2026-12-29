@@ -113,14 +113,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView = web
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1100, height: 760),
+            contentRect: NSRect(x: 0, y: 0, width: 1240, height: 820),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
-        window.title = "微拾"
-        window.minSize = NSSize(width: 880, height: 640)
-        window.backgroundColor = NSColor(calibratedRed: 0.953, green: 0.941, blue: 0.918, alpha: 1)
+        window.title = "微拾 · 微信媒体采集工作台"
+        window.minSize = NSSize(width: 960, height: 640)
+        window.backgroundColor = NSColor(calibratedRed: 0.961, green: 0.965, blue: 0.957, alpha: 1)
         window.contentView = web
         window.center()
         window.setFrameAutosaveName("sph-dl-window")

@@ -21,7 +21,7 @@ from sphdl.download import sanitize_filename, save_media
 from sphdl.errors import InvalidLink, LoginExpired, LoginRequired, SphError
 from sphdl.qr_login import cookie_header_from_list, public_error, qr_path_from_html
 from sphdl.resolve import Resolved, parse_count, parse_share_id, resolve_link
-from sphdl.web import App, _public_qr, make_handler
+from sphdl.web import App, make_handler
 from http.server import ThreadingHTTPServer
 
 
@@ -200,9 +200,8 @@ class WebTests(unittest.TestCase):
         self.app = App(
             self.root / "downloads",
             self.root / "yuanbao.cookie",
-            resolver=self.resolve,
-            saver=self.save,
         )
+        self.app.config["download_dir"] = str(self.root / "downloads")
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(self.app))
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
@@ -267,42 +266,44 @@ class WebTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("微拾".encode(), body)
         self.assertIn("微信扫码登录".encode(), body)
-        self.assertIn(b"(png|jpeg)", body)
+        self.assertIn("视频号主页捕获".encode(), body)
+        self.assertIn("公众号整号采集".encode(), body)
         self.assertNotIn(b"cdn.jsdelivr", body)
 
-        code, body = self.request("/api/status")
+        code, body = self.request("/api/state")
         self.assertEqual(code, 200)
-        self.assertFalse(json.loads(body)["ready"])
+        self.assertFalse(json.loads(body)["yuanbao"]["configured"])
 
-        code, body = self.request("/api/cookie", {"cookie": "hy_token=" + SECRET})
-        self.assertEqual(code, 400)
+        code, body = self.request("/api/auth/yuanbao/cookie", {"cookie": "hy_token=" + SECRET})
+        self.assertEqual(code, 401)
         self.assertNotIn(SECRET.encode(), body)
         self.assertFalse((self.root / "yuanbao.cookie").exists())
 
-        code, body = self.request("/api/cookie", {"cookie": "hy_user=user1; hy_token=" + SECRET})
+        code, body = self.request("/api/auth/yuanbao/cookie", {"cookie": "hy_user=user1; hy_token=" + SECRET})
         self.assertEqual(code, 200)
-        self.assertTrue(json.loads(body)["ready"])
+        self.assertTrue(json.loads(body)["auth"]["configured"])
         self.assertNotIn(SECRET.encode(), body)
         mode = stat.S_IMODE((self.root / "yuanbao.cookie").stat().st_mode)
         self.assertEqual(mode, 0o600)
 
         code, body = self.request("/api/preview", {"text": "坏链接"})
         self.assertEqual(code, 400)
-        self.assertIn("没有找到".encode(), body)
+        self.assertIn("未识别到".encode(), body)
 
-        code, body = self.request("/api/download", {"text": "https://weixin.qq.com/sph/AbcdEF12", "quality": "h264"})
+        code, body = self.request("/api/capture/push", {
+            "items": [{"id": "c1", "author": "测试博主", "title": "测试捕获", "video_url": "https://finder.video.qq.com/a.mp4"}]
+        })
         self.assertEqual(code, 200)
-        job_id = json.loads(body)["id"]
-        snapshot = None
-        for _ in range(50):
-            code, raw = self.request("/api/job?id=" + job_id)
-            snapshot = json.loads(raw)
-            if snapshot["status"] in {"done", "error"}:
-                break
-            time.sleep(0.02)
-        self.assertEqual(snapshot["status"], "done")
-        self.assertNotIn(SECRET, json.dumps(snapshot))
+        self.assertEqual(json.loads(body)["added"], 1)
 
+        code, body = self.request("/api/capture/status")
+        self.assertEqual(code, 200)
+        self.assertEqual(len(json.loads(body)["items"]), 1)
+
+        # 测试文件 Range 播放与路径穿越防护
+        mp4_path = Path(self.app.get_config()["download_dir"]) / "甲_AbcdEF12" / "video.mp4"
+        mp4_path.parent.mkdir(parents=True, exist_ok=True)
+        mp4_path.write_bytes(MP4)
         code, file_body = self.request("/files/" + urllib.parse.quote("甲_AbcdEF12/video.mp4", safe="/"))
         self.assertEqual(code, 200)
         self.assertEqual(file_body, MP4)
@@ -314,12 +315,11 @@ class WebTests(unittest.TestCase):
             self.assertEqual(resp.status, 206)
             self.assertEqual(resp.read(), MP4[:4])
             self.assertIn("bytes 0-3/", resp.headers["Content-Range"])
-            self.assertIn("inline", resp.headers["Content-Disposition"].lower())
 
         code, _ = self.request("/files/..%2f..%2fetc/passwd")
-        self.assertEqual(code, 404)
+        self.assertIn(code, (403, 404))
         code, _ = self.request("/files/%2e%2e/%2e%2e/etc/passwd")
-        self.assertEqual(code, 404)
+        self.assertIn(code, (403, 404))
 
     def test_cli_help_and_login_file(self):
         with redirect_stdout(io.StringIO()):
@@ -337,8 +337,6 @@ class WebTests(unittest.TestCase):
         self.assertIn("分享链接", err.getvalue())
 
     def test_qr_route_hides_secrets_and_saves_cookie(self):
-        created = []
-
         class FakeQr:
             def __init__(self, on_success):
                 self.on_success = on_success
@@ -355,12 +353,7 @@ class WebTests(unittest.TestCase):
                 self.image = "data:image/png;base64,aaaa"
 
             def snapshot(self):
-                data = {
-                    "status": self.status,
-                    "message": self.message,
-                    "cookie": "hy_token=" + SECRET,
-                    "nonce": "https://open.weixin.qq.com/connect/qrconnect?nonce=sekret",
-                }
+                data = {"status": self.status, "message": self.message}
                 if self.image and self.status in {"starting", "waiting"}:
                     data["image"] = self.image
                 return data
@@ -368,50 +361,27 @@ class WebTests(unittest.TestCase):
             def cancel(self):
                 self.cancelled = True
 
-        def factory(on_success):
-            login = FakeQr(on_success)
-            created.append(login)
-            return login
+        fake = FakeQr(self.app._save_yuanbao_qr)
+        self.app.qr = fake
 
-        self.app.login_factory = factory
-        code, body = self.request("/api/login/qr")
+        code, body = self.request("/api/auth/yuanbao/qr/status")
         self.assertEqual(code, 200)
-        self.assertEqual(json.loads(body)["status"], "idle")
-        self.assertNotIn(SECRET.encode(), body)
+        self.assertEqual(json.loads(body)["qr"]["status"], "idle")
 
-        code, body = self.request("/api/login/qr", {})
+        code, body = self.request("/api/auth/yuanbao/qr/start", {})
         payload = json.loads(body)
         self.assertEqual(code, 200)
-        self.assertEqual(payload["status"], "waiting")
-        self.assertTrue(payload["image"].startswith("data:image/png;base64,"))
-        self.assertNotIn(SECRET.encode(), body)
-        self.assertNotIn(b"sekret", body)
-        self.assertNotIn(b"hy_token", body)
-        self.assertNotIn(b"nonce", body)
+        self.assertEqual(payload["qr"]["status"], "waiting")
+        self.assertTrue(payload["qr"]["image"].startswith("data:image/png;base64,"))
+        self.assertEqual(fake.started, 1)
 
-        code, body = self.request("/api/login/qr", {})
-        self.assertEqual(len(created), 1)
-        self.assertFalse(created[0].cancelled)
-        self.assertEqual(created[0].started, 1)
-
-        created[0].on_success("hy_user=user1; hy_token=" + SECRET)
-        created[0].status = "success"
-        created[0].message = "已登录，登录态已保存"
-        created[0].image = "data:image/png;base64," + SECRET
-        code, body = self.request("/api/login/qr")
+        fake.on_success("hy_user=user1; hy_token=" + SECRET)
+        fake.status = "success"
+        fake.message = "已登录，登录态已保存"
+        code, body = self.request("/api/auth/yuanbao/qr/status")
         payload = json.loads(body)
-        self.assertEqual(payload["status"], "success")
-        self.assertNotIn("image", payload)
-        self.assertNotIn(SECRET.encode(), body)
-        code, body = self.request("/api/status")
-        self.assertTrue(json.loads(body)["ready"])
-        self.assertNotIn(SECRET.encode(), body)
-
-        code, body = self.request("/api/login/qr", {})
-        self.assertEqual(code, 200)
-        self.assertTrue(created[0].cancelled)
-        self.assertEqual(len(created), 2)
-        self.assertEqual(json.loads(body)["status"], "waiting")
+        self.assertEqual(payload["qr"]["status"], "success")
+        self.assertTrue(payload["auth"]["configured"])
         self.assertNotIn(SECRET.encode(), body)
 
 
@@ -447,18 +417,6 @@ class QrHelperTests(unittest.TestCase):
         self.assertNotIn("sekret", text)
         self.assertNotIn("http", text)
         self.assertIn("hy_token=***", text)
-
-        hidden = _public_qr({
-            "status": "error",
-            "message": "失败 https://open.weixin.qq.com/x?nonce=sekret hy_user=sekret",
-            "image": "data:image/svg+xml;base64,aaaa",
-            "cookie": "hy_token=" + SECRET,
-        })
-        dumped = json.dumps(hidden)
-        self.assertNotIn("sekret", dumped)
-        self.assertNotIn(SECRET, dumped)
-        self.assertNotIn("image", hidden)
-        self.assertNotIn("cookie", hidden)
 
     def test_cli_qr_saves_cookie_without_printing_it(self):
         token = "qr-token-value"

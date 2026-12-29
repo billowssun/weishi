@@ -28,13 +28,21 @@ def sanitize_filename(name: str, fallback: str = "item") -> str:
     return cleaned[:80]
 
 
-def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes: int = DEFAULT_MAX_BYTES) -> dict:
+def save_media(
+    resolved: Resolved,
+    dest_root: Path,
+    on_progress=None,
+    max_bytes: int = DEFAULT_MAX_BYTES,
+    min_image_bytes: int = 0,
+) -> dict:
     if not resolved.video_url and not resolved.images and not resolved.audio_url:
         if resolved.notice:
             raise Unavailable(resolved.notice)
         raise LoginRequired("公开预览没有视频地址。请先保存你自己的腾讯元宝登录态，再下载")
 
-    folder = _allocate_dir(dest_root, _folder_name(resolved))
+    author_sub = sanitize_filename(resolved.author, "")
+    parent_dir = (dest_root / author_sub) if author_sub and resolved.source in ("mp", "mp_album") else dest_root
+    folder = _allocate_dir(parent_dir, _folder_name(resolved))
     files: list[dict] = []
     warnings: list[str] = []
 
@@ -60,6 +68,8 @@ def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes:
             warnings.append(warning)
     else:
         saved_images = 0
+        skipped_small = 0
+        is_mp = resolved.source in ("mp", "mp_album")
         for index, url in enumerate(resolved.images, start=1):
             try:
                 warning = _save_one(
@@ -68,16 +78,22 @@ def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes:
                     dest_root,
                     "image",
                     files,
-                    report(f"图片 {index}"),
+                    report(f"图片 {index}/{len(resolved.images)}"),
                     max_bytes,
                     expect="image",
-                    article=resolved.source == "mp",
+                    article=is_mp,
+                    min_bytes=min_image_bytes if is_mp else 0,
                 )
+                if warning == "__SKIPPED_SMALL__":
+                    skipped_small += 1
+                    continue
                 saved_images += 1
                 if warning:
                     warnings.append(warning)
             except (DownloadError, OSError) as exc:
                 warnings.append(f"第 {index} 张图片失败：{exc}")
+        if skipped_small:
+            warnings.append(f"已自动跳过 {skipped_small} 张过小的装饰/图标图片")
         if resolved.images and saved_images == 0:
             raise DownloadError("图片都没有下载成功。" + " ".join(warnings))
 
@@ -98,7 +114,7 @@ def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes:
         except (DownloadError, OSError) as exc:
             warnings.append(f"音频没下下来：{exc}")
 
-    if resolved.cover_url:
+    if resolved.cover_url and not (resolved.source in ("mp", "mp_album") and resolved.cover_url in resolved.images):
         try:
             warning = _save_one(
                 resolved.cover_url,
@@ -109,6 +125,7 @@ def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes:
                 report("封面"),
                 max_bytes,
                 expect="image",
+                article=resolved.source in ("mp", "mp_album"),
             )
             if warning:
                 warnings.append(warning)
@@ -128,8 +145,8 @@ def save_media(resolved: Resolved, dest_root: Path, on_progress=None, max_bytes:
 
 
 def _folder_name(resolved: Resolved) -> str:
-    if resolved.source == "mp":
-        return sanitize_filename(f"公众号_{resolved.title[:40]}_{resolved.short_id}")
+    if resolved.source in ("mp", "mp_album"):
+        return sanitize_filename(f"{resolved.title[:44]}_{resolved.short_id}", resolved.short_id)
     author = sanitize_filename(resolved.author, "")
     if author:
         return sanitize_filename(f"{author}_{resolved.short_id}", resolved.short_id)
@@ -147,10 +164,13 @@ def _allocate_dir(root: Path, name: str) -> Path:
     return candidate
 
 
-def _save_one(url, dest: Path, root: Path, kind: str, files: list, on_progress, max_bytes: int, expect: str, article=False, strict_video=False) -> str | None:
+def _save_one(url, dest: Path, root: Path, kind: str, files: list, on_progress, max_bytes: int, expect: str, article=False, strict_video=False, min_bytes: int = 0) -> str | None:
     part = dest.with_name(dest.name + ".part")
     headers = dict(MEDIA_HEADERS, Referer="https://mp.weixin.qq.com/") if article else MEDIA_HEADERS
     download_stream(url, part, headers, on_progress=on_progress, max_bytes=max_bytes)
+    if min_bytes > 0 and part.stat().st_size < min_bytes:
+        part.unlink(missing_ok=True)
+        return "__SKIPPED_SMALL__"
     warning, ext = _sniff(part, expect)
     if strict_video and warning:
         part.unlink(missing_ok=True)

@@ -1,780 +1,1304 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>微拾</title>
-  <style>
-    :root {
-      --bg: #f3f0ea;
-      --card: rgba(255, 252, 248, 0.92);
-      --ink: #1a1814;
-      --muted: #6f6a62;
-      --line: rgba(26, 24, 20, 0.1);
-      --accent: #1a1814;
-      --accent-ink: #f6f3ee;
-      --danger: #9a3b32;
-      --sage: #1f6a52;
-      --shadow: 0 24px 60px rgba(48, 36, 18, 0.07);
-    }
-    * { box-sizing: border-box; }
-    html, body { min-height: 100%; }
-    body {
-      margin: 0;
-      color: var(--ink);
-      font: 16px/1.55 "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-      background:
-        radial-gradient(900px 420px at 12% -10%, rgba(255, 255, 255, 0.9), transparent 60%),
-        radial-gradient(700px 380px at 100% 0%, rgba(226, 214, 196, 0.55), transparent 55%),
-        var(--bg);
-    }
-    ::selection { background: #e6dccb; }
-    main { max-width: 1080px; margin: 0 auto; padding: 48px 24px 80px; }
-    header { max-width: 640px; margin-bottom: 28px; }
-    .kicker {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      margin: 0 0 14px;
-      color: var(--muted);
-      font-size: 12px;
-      letter-spacing: 0.14em;
-    }
-    .kicker::before {
-      content: "";
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--sage);
-      box-shadow: 0 0 0 4px rgba(31, 106, 82, 0.12);
-    }
-    h1 {
-      margin: 0;
-      font-family: "Songti SC", "Noto Serif SC", "Songti TC", serif;
-      font-size: 46px;
-      font-weight: 600;
-      line-height: 1.05;
-      letter-spacing: -0.03em;
-    }
-    .sub { color: var(--muted); margin: 12px 0 0; max-width: 38em; }
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 300px;
-      gap: 18px;
-      align-items: start;
-    }
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      box-shadow: var(--shadow);
-      padding: 20px;
-      backdrop-filter: blur(10px);
-    }
-    .primary { display: grid; gap: 18px; }
-    label { display: block; font-size: 12px; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 8px; }
-    textarea, select {
-      width: 100%;
-      border: 1px solid transparent;
-      border-radius: 14px;
-      padding: 14px 14px;
-      font: inherit;
-      color: inherit;
-      background: #f7f3ed;
-      outline: none;
-    }
-    textarea { min-height: 128px; resize: vertical; line-height: 1.55; }
-    textarea:focus, select:focus { border-color: rgba(26, 24, 20, 0.28); background: #fff; }
-    .actions {
-      display: flex;
-      gap: 10px;
-      align-items: end;
-      margin-top: 14px;
-    }
-    .quality { min-width: 0; }
-    .actions label { margin-bottom: 6px; }
-    .actions select { width: 220px; padding: 11px 12px; }
-    .action-buttons { display: flex; gap: 8px; margin-left: auto; }
-    button, .button {
-      border: 0;
-      border-radius: 999px;
-      padding: 11px 18px;
-      font: inherit;
-      cursor: pointer;
-      background: var(--accent);
-      color: var(--accent-ink);
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.15s ease, background 0.15s ease;
-    }
-    button:hover, .button:hover { transform: translateY(-1px); }
-    button.ghost, .button.ghost {
-      background: transparent;
-      color: var(--ink);
-      box-shadow: inset 0 0 0 1px var(--line);
-    }
-    button.ghost:hover, .button.ghost:hover { background: rgba(255, 255, 255, 0.7); }
-    button:disabled { opacity: 0.45; cursor: default; transform: none; }
-    button:focus-visible, .button:focus-visible, select:focus-visible, textarea:focus-visible {
-      outline: 2px solid rgba(26, 24, 20, 0.35);
-      outline-offset: 2px;
-    }
-    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .panel-head h2, #result .meta h2 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #efe8de;
-      color: var(--muted);
-      font-size: 12px;
-    }
-    .chip.on { background: #e4f3ec; color: var(--sage); }
-    .muted { color: var(--muted); font-size: 14px; }
-    .login .muted { margin: 12px 0 0; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
-    #qr-msg, #cookie-msg { min-height: 1.2em; }
-    .qr-box {
-      display: none;
-      width: min(100%, 232px);
-      margin: 16px auto 0;
-      padding: 12px;
-      background: #fff;
-      border-radius: 18px;
-      box-shadow: inset 0 0 0 1px var(--line);
-    }
-    .qr-box.show { display: block; }
-    img.qr { width: 100%; height: auto; display: block; background: #fff; }
-    details { margin-top: 16px; }
-    summary { cursor: pointer; color: var(--muted); font-size: 13px; }
-    details textarea { min-height: 88px; margin-top: 8px; }
-    #result { min-height: 220px; }
-    .empty {
-      margin: 28px 0;
-      color: var(--muted);
-      text-align: center;
-    }
-    .err { color: var(--danger); white-space: pre-wrap; }
-    .stage {
-      display: flex;
-      justify-content: center;
-      margin: -20px -20px 18px;
-      background: #12110f;
-      border-radius: 22px 22px 0 0;
-      overflow: hidden;
-    }
-    video.player, img.cover {
-      width: auto;
-      max-width: 100%;
-      max-height: 72vh;
-      height: auto;
-      object-fit: contain;
-      background: #12110f;
-      display: block;
-    }
-    .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-    img.shot {
-      width: 100%;
-      height: 190px;
-      object-fit: contain;
-      background: #12110f;
-      border-radius: 12px;
-      display: block;
-    }
-    .meta h2 { margin-top: 2px; font-size: 22px; line-height: 1.35; }
-    .author { margin: 6px 0 0; }
-    .counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .stat {
-      min-width: 72px;
-      padding: 8px 10px;
-      border-radius: 12px;
-      background: #f6f2eb;
-      color: var(--muted);
-      font-size: 12px;
-    }
-    .stat strong {
-      display: block;
-      color: var(--ink);
-      font-size: 16px;
-      font-weight: 600;
-    }
-    .file-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-    .bar { height: 4px; border-radius: 999px; background: #efe7dc; overflow: hidden; margin-top: 12px; }
-    .bar > div { height: 100%; background: var(--ink); }
-    a { color: inherit; }
-    @media (max-width: 860px) {
-      main { padding: 28px 16px 56px; }
-      h1 { font-size: 36px; }
-      .layout { grid-template-columns: 1fr; }
-      .actions { flex-wrap: wrap; }
-      .actions select, .quality { width: 100%; }
-      .action-buttons { width: 100%; margin-left: 0; }
-      .action-buttons button { flex: 1; }
-      .stage { margin-left: -16px; margin-right: -16px; border-radius: 18px 18px 0 0; }
-    }
-  [hidden]{display:none!important}
-    .tools{display:flex;gap:12px;align-items:center;margin:12px 0;flex-wrap:wrap}
-    .tools label{margin:0;cursor:pointer}
-    #summary{white-space:pre-line;overflow-wrap:anywhere;color:var(--sage);font-size:14px}
-    #queue{max-height:260px;overflow:auto}
-    #queue label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;padding:10px 0;border-top:1px solid var(--line);align-items:center;margin:0}
-    #queue span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    #queue small{max-width:180px;overflow-wrap:anywhere}
-    #queue button{min-height:28px;padding:4px 8px;font-size:12px}
-    input[type=checkbox]{accent-color:var(--sage)}
-  .tabs{display:flex;background:#eeeee9;border-radius:14px;padding:4px;margin-bottom:20px}
-    .tabs button{flex:1;border-radius:11px;background:transparent;color:var(--muted);box-shadow:none}
-    .tabs button[aria-pressed=true],#download,#scan{background:#205e4d;color:white}
-    #key{flex:1;min-width:140px;background:white;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}
-    #sources button {padding:8px 12px;font-size:13px}
-    #publisher{display:block;margin-top:14px}
-    #queue label{font-size:14px}
-    #queue input{width:16px;height:16px}
-    #queue{max-height:370px}
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>微拾 · 微信媒体采集工作台</title>
+<style>
+:root{
+  --bg:#f5f6f4;
+  --sidebar:#ffffff;
+  --card:#ffffff;
+  --card-alt:#f9faf8;
+  --line:rgba(15,23,42,.08);
+  --line-strong:rgba(15,23,42,.15);
+  --ink:#111827;
+  --muted:#6b7280;
+  --accent:#0f6b54;
+  --accent-hover:#0c5845;
+  --accent-soft:#e8f5f0;
+  --danger:#dc2626;
+  --danger-soft:#fef2f2;
+  --warn:#d97706;
+  --warn-soft:#fffbeb;
+  --radius:14px;
+  --radius-sm:10px;
+  --shadow:0 1px 3px rgba(15,23,42,.04),0 6px 20px rgba(15,23,42,.03);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+.app{display:grid;grid-template-columns:236px 1fr;height:100vh;overflow:hidden}
+
+/* Sidebar */
+.sidebar{background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:20px 14px 16px;user-select:none}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 18px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.brand-mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#0f6b54,#14866a);display:grid;place-items:center;color:#fff;flex-shrink:0;box-shadow:0 4px 12px rgba(15,107,84,.25)}
+.brand-title{font-size:17px;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;gap:6px}
+.ver-badge{font-size:11px;font-weight:600;padding:1px 6px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.brand-sub{font-size:11.5px;color:var(--muted);margin-top:1px}
+.nav{display:flex;flex-direction:column;gap:4px;flex:1}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#374151;font-weight:500;transition:all .15s;text-align:left;width:100%}
+.nav-item:hover{background:#f3f4f6;color:var(--ink)}
+.nav-item.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.nav-item svg{width:18px;height:18px;flex-shrink:0;opacity:.85}
+.nav-badge{margin-left:auto;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:#e5e7eb;color:#374151}
+.nav-item.active .nav-badge{background:var(--accent);color:#fff}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:#10b981;margin-left:auto;box-shadow:0 0 0 0 rgba(16,185,129,.6);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}70%{box-shadow:0 0 0 7px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+
+.side-footer{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--muted)}
+.status-row{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-radius:8px;background:var(--card-alt)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:#d1d5db}
+.dot.ok{background:#10b981}
+.dot.warn{background:#f59e0b}
+.dir-chip{padding:7px 9px;border-radius:8px;background:var(--card-alt);border:1px solid var(--line);font-size:11.5px;color:#4b5563;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:border-color .15s}
+.dir-chip:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Main Content */
+.main{overflow-y:auto;padding:26px 32px 48px}
+.view{display:none;max-width:1120px;margin:0 auto;animation:fade .16s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
+.page-head h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.2px}
+.page-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+
+/* Cards & Controls */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);margin-bottom:16px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row-between{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 15px;border-radius:9px;font-size:13.5px;font-weight:500;transition:all .15s;border:1px solid transparent;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{background:#fff;border-color:var(--line-strong);color:var(--ink)}
+.btn-secondary:hover{background:#f9fafb;border-color:#9ca3af}
+.btn-danger{background:var(--danger-soft);color:var(--danger);border-color:rgba(220,38,38,.2)}
+.btn-danger:hover{background:#fee2e2}
+.btn-sm{padding:5px 11px;font-size:12.5px;border-radius:8px}
+.input,textarea.input,select.input{width:100%;border:1px solid var(--line-strong);border-radius:10px;padding:10px 13px;background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+.input:focus,textarea.input:focus,select.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,107,84,.12)}
+textarea.input{min-height:110px;resize:vertical;line-height:1.6}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:500;background:#f3f4f6;color:#374151}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.err{background:var(--danger-soft);color:var(--danger)}
+.pill.album{background:#ede9fe;color:#6d28d9}
+.tabs{display:inline-flex;background:#eceeed;padding:3px;border-radius:10px;gap:2px}
+.tab{padding:5px 13px;border-radius:8px;font-size:13px;font-weight:500;color:#4b5563;transition:all .15s}
+.tab.active{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+/* Grids & Media Cards */
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.media-card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;transition:transform .15s,box-shadow .15s,border-color .15s}
+.media-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,23,42,.07)}
+.media-card.selected{border-color:var(--accent);box-shadow:0 0 0 2px rgba(15,107,84,.18)}
+.thumb-box{position:relative;aspect-ratio:16/10;background:#111827;overflow:hidden;cursor:pointer}
+.thumb-box img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb-placeholder{width:100%;height:100%;display:grid;place-items:center;color:#9ca3af;font-size:12px}
+.thumb-tag{position:absolute;top:8px;left:8px;padding:2px 8px;border-radius:6px;background:rgba(17,24,39,.72);color:#fff;font-size:11px;backdrop-filter:blur(4px)}
+.thumb-dur{position:absolute;bottom:8px;right:8px;padding:2px 7px;border-radius:6px;background:rgba(17,24,39,.76);color:#fff;font-size:11px}
+.thumb-check{position:absolute;top:8px;right:8px;width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.media-body{padding:11px 13px 13px;display:flex;flex-direction:column;gap:6px;flex:1}
+.media-title{font-size:13.5px;font-weight:600;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.media-meta{font-size:12px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto}
+
+/* Preview list items */
+.preview-item{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff;margin-bottom:12px}
+.preview-head{display:flex;align-items:flex-start;gap:12px}
+.preview-thumb{width:92px;height:66px;border-radius:8px;object-fit:cover;background:#e5e7eb;flex-shrink:0}
+.img-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.img-pick{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:#f3f4f6}
+.img-pick.on{border-color:var(--accent)}
+.img-pick img{width:100%;height:100%;object-fit:cover;display:block}
+.img-pick span{position:absolute;top:4px;right:4px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:11px;display:grid;place-items:center}
+.img-pick.on span{background:var(--accent)}
+
+/* Article List */
+.article-row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);transition:background .12s}
+.article-row:last-child{border-bottom:none}
+.article-row:hover{background:var(--card-alt)}
+.article-cover{width:76px;height:52px;border-radius:8px;object-fit:cover;background:#e5e7eb;flex-shrink:0}
+.article-info{flex:1;min-width:0}
+.article-title{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.article-sub{font-size:12px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:8px}
+
+/* Task Queue */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat-box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat-num{font-size:24px;font-weight:700;margin-top:2px}
+.stat-label{font-size:12px;color:var(--muted)}
+.task-row{display:flex;align-items:center;gap:14px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.task-row:last-child{border-bottom:none}
+.prog-bar{height:6px;border-radius:999px;background:#e5e7eb;overflow:hidden;margin-top:6px;width:100%}
+.prog-fill{height:100%;background:var(--accent);border-radius:999px;transition:width .25s}
+.prog-fill.err{background:var(--danger)}
+
+/* Step Guide */
+.steps-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.step-chip{background:var(--card-alt);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.step-chip b{display:block;color:var(--ink);margin-bottom:2px}
+.step-chip span{color:var(--muted)}
+
+/* Settings Grid */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;font-weight:600;color:#374151;margin-bottom:6px}
+
+/* Modal & Toast */
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal-mask.open{display:flex}
+.modal{background:#fff;border-radius:16px;max-width:720px;width:100%;max-height:88vh;overflow:auto;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,.22)}
+.modal-sm{max-width:420px;text-align:center}
+.qr-img{width:230px;height:230px;border-radius:12px;border:1px solid var(--line);margin:14px auto;display:block;background:#fff;object-fit:contain}
+.empty{text-align:center;padding:42px 20px;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.toast-wrap{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:200}
+.toast{background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:0 10px 26px rgba(0,0,0,.2);animation:fade .15s}
+.toast.err{background:#b91c1c}
+.toast.ok{background:var(--accent)}
+.gallery-modal-imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:14px}
+.gallery-modal-imgs img{width:100%;border-radius:8px;border:1px solid var(--line);display:block}
+video.player{width:100%;max-height:60vh;border-radius:12px;background:#000;display:block;margin-top:12px}
+</style>
 </head>
 <body>
-<main>
-  <header>
-    <p class="kicker">微信媒体采集工具 · 1.2.0</p>
-    <h1>微拾</h1>
-    <p class="sub">视频号作品 · 公众号配图 · 贴图相册</p>
-    <p id="save-dir" class="sub"></p>
-  </header>
-
-  <div class="layout">
-    <div class="primary">
-      <section class="panel">
-        <div class="tabs">
-          <button id="single" aria-pressed="true">采集指定作品</button>
-          <button id="author" aria-pressed="false">采集作者作品</button>
-        </div>
-        <label id="prompt" for="link">粘贴作品分享链接，支持多条</label>
-        <textarea id="link" placeholder="视频号 · weixin.qq.com/sph/…&#10;公众号 · mp.weixin.qq.com/s/…"></textarea>
-        <div id="directTools" class="tools">
-          <label class="button ghost">导入链接清单<input type="file" id="import" hidden accept=".txt,.json,.csv"></label>
-        </div>
-        <div id="authorTools" hidden>
-          <p class="muted">通过 JustOneAPI 查找作者及绑定账号。查询会向该服务发送作品链接及账号标识，首次查询调用两个接口，分页和补取分享链接可能另计费。密钥只在本窗口使用。</p>
-          <div class="tools">
-            <input id="key" type="password" autocomplete="off" aria-label="JustOneAPI 密钥" placeholder="JustOneAPI 密钥">
-            <button id="scan">查找作者作品</button>
-          </div>
-          <strong id="publisher"></strong>
-          <div class="tools" id="sources"></div>
-        </div>
-        <div id="selection" hidden>
-          <div class="tools"><label><input type="checkbox" id="all"> 全选</label>
-          <select id="kind"><option value="">全部类型</option><option>公众号</option><option>文章</option><option>贴图</option><option>视频号</option></select><small id="counts"></small></div>
-          <div id="queue"></div>
-        </div>
-        <p id="summary" role="status"></p>
-        <button id="stop" class="ghost" hidden>完成当前后停止</button>
-        <div class="actions">
-          <div class="quality">
-            <label for="quality">清晰度</label>
-            <select id="quality">
-              <option value="h264" selected>H.264，浏览器能播</option>
-              <option value="h265">H.265，文件更小</option>
-            </select>
-          </div>
-          <div class="action-buttons">
-            <button id="preview" class="ghost" type="button">预览</button>
-            <button id="download" type="button">开始采集</button>
-          </div>
-        </div>
-      </section>
-
-      <section id="result" class="panel">
-        <p class="empty">解析结果会显示在这里。</p>
-      </section>
+<div class="app">
+  <!-- Left Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">微拾 <span class="ver-badge" id="verTag">2.0</span></div>
+        <div class="brand-sub">微信媒体采集工作台</div>
+      </div>
     </div>
 
-    <aside class="panel login">
-      <div class="panel-head">
-        <h2>视频下载登录</h2>
-        <span id="cookie-chip" class="chip">检查中</span>
+    <nav class="nav">
+      <button class="nav-item active" data-view="quick">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        <span>快捷采集</span>
+      </button>
+      <button class="nav-item" data-view="capture">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+        <span>视频号主页捕获</span>
+        <span class="pulse-dot" id="proxyDot" style="display:none"></span>
+        <span class="nav-badge" id="captureBadge" style="display:none">0</span>
+      </button>
+      <button class="nav-item" data-view="mp">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>公众号整号采集</span>
+      </button>
+      <button class="nav-item" data-view="tasks">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>任务中心</span>
+        <span class="nav-badge" id="taskBadge" style="display:none">0</span>
+      </button>
+      <button class="nav-item" data-view="library">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>本地素材库</span>
+      </button>
+      <button class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>账号与设置</span>
+      </button>
+    </nav>
+
+    <div class="side-footer">
+      <div class="status-row">
+        <span><i class="dot" id="ybDot"></i>元宝登录</span>
+        <button class="btn-sm" style="color:var(--accent);font-weight:600;padding:0" id="sideYbBtn">登录</button>
       </div>
-      <p class="muted">公开预览通常没有视频地址。用微信扫描页面上的二维码，确认后登录态自动保存。</p>
-      <div class="row">
-        <button id="qr-start" type="button">微信扫码登录</button>
-        <button id="clear-cookie" class="ghost" type="button">清除</button>
+      <div class="status-row">
+        <span><i class="dot" id="mpDot"></i>公众号后台</span>
+        <button class="btn-sm" style="color:var(--accent);font-weight:600;padding:0" id="sideMpBtn">登录</button>
       </div>
-      <p id="qr-msg" class="muted"></p>
-      <div id="qr-box" class="qr-box">
-        <img id="qr-img" class="qr" alt="微信登录二维码">
-      </div>
-      <p id="cookie-msg" class="muted"></p>
-      <details>
-        <summary>改为手动粘贴 Cookie</summary>
-        <p class="muted">在 yuanbao.tencent.com 登录后，从开发者工具复制 <code>hy_user</code> 和 <code>hy_token</code>，粘贴成一行。</p>
-        <label for="cookie">hy_user=…; hy_token=…</label>
-        <textarea id="cookie" spellcheck="false" placeholder="只保存在本机，不会显示在结果里"></textarea>
-        <div class="row">
-          <button id="save-cookie" type="button">保存登录态</button>
+      <button class="dir-chip" id="sideDirBtn" title="点击打开保存目录">保存目录：加载中…</button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="main">
+    <!-- 1. 快捷采集 -->
+    <section class="view active" id="view-quick">
+      <div class="page-head">
+        <div>
+          <h1>快捷采集</h1>
+          <p>支持单条或多条混合粘贴：视频号视频/图文（weixin.qq.com/sph/...）与公众号配图/贴图相册（mp.weixin.qq.com/s/...）</p>
         </div>
-      </details>
-    </aside>
+        <div class="row">
+          <input type="file" id="importFile" accept=".txt,.csv,.json" hidden>
+          <button class="btn btn-secondary btn-sm" id="importBtn">导入链接清单</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <textarea class="input" id="quickInput" placeholder="粘贴一条或多条微信分享链接，或整段微信分享文字…&#10;视频号：https://weixin.qq.com/sph/...&#10;公众号：https://mp.weixin.qq.com/s/..."></textarea>
+        <div class="row-between" style="margin-top:12px">
+          <div class="row">
+            <select class="input" id="quickQuality" style="width:auto;padding:7px 12px;font-size:13px">
+              <option value="h264">H.264 通用画质（推荐）</option>
+              <option value="h265">H.265 高压缩</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" id="quickClearBtn">清空</button>
+          </div>
+          <div class="row">
+            <button class="btn btn-secondary" id="quickPreviewBtn">解析预览</button>
+            <button class="btn btn-primary" id="quickDirectBtn">直接加入下载队列</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="quickResults"></div>
+    </section>
+
+    <!-- 2. 视频号主页捕获 -->
+    <section class="view" id="view-capture">
+      <div class="page-head">
+        <div>
+          <h1>视频号主页捕获</h1>
+          <p>支持微信 4.2+ 网页兼容模式与主页自动翻页采集，无需手动下滑，零第三方费用</p>
+        </div>
+        <div class="row">
+          <span class="pill" id="certPill">检测证书中…</span>
+          <button class="btn btn-secondary btn-sm" id="installCertBtn">安装本机证书</button>
+          <button class="btn btn-secondary btn-sm" id="wechatModeBtn" style="display:none">开启微信 4.2 兼容模式</button>
+          <button class="btn btn-primary" id="toggleProxyBtn">开启主页捕获</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <b style="font-size:14.5px" id="proxyTitle">捕获服务未启动</b>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:3px" id="proxySub">点击右上角「开启主页捕获」后，打开电脑版微信进入视频号博主主页即可自动翻页采集。</div>
+            <div class="row" style="margin-top:8px;gap:8px" id="proxyDiagRow">
+              <span class="pill" id="sysProxyPill">系统代理：未开启</span>
+              <span class="pill" id="wechatModePill" style="display:none">微信 4.2 兼容模式</span>
+              <span class="pill" id="mitmHitsPill">已收到视频号请求：0 次</span>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);cursor:pointer;margin-left:4px">
+                <input type="checkbox" id="autoScrollChk" checked style="accent-color:var(--accent);width:15px;height:15px">
+                <span>进入博主主页自动翻页采集（无需手动下滑）</span>
+              </label>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn btn-secondary btn-sm" id="captureSelectAllBtn">全选当前</button>
+            <button class="btn btn-primary btn-sm" id="captureDownloadBtn" disabled>批量下载已选 (0)</button>
+            <button class="btn btn-danger btn-sm" id="captureClearBtn">清空列表</button>
+          </div>
+        </div>
+        <div class="steps-bar">
+          <div class="step-chip"><b>① 微信 4.2 兼容模式（仅首次）</b><span>若为 Mac/Win 微信 4.2+，点「开启微信 4.2 兼容模式」后完全退出并重启一次微信。</span></div>
+          <div class="step-chip"><b>② 开启主页捕获（授权系统代理）</b><span>开启时会弹出系统代理授权（请先关闭 Clash/VPN 等代理软件避免端口冲突）。</span></div>
+          <div class="step-chip"><b>③ 点开博主主页自动翻页</b><span>在微信点进任意视频号主页，页面右下角会出现「微拾」悬浮条并自动翻页采集。</span></div>
+        </div>
+      </div>
+
+      <div class="row-between" style="margin-bottom:12px" id="captureFilterBar">
+        <div class="row" id="captureAuthorPills"></div>
+        <input class="input" id="captureSearch" placeholder="按标题或作者筛选…" style="width:220px;padding:7px 11px;font-size:13px">
+      </div>
+
+      <div id="captureGrid"></div>
+    </section>
+
+    <!-- 3. 公众号整号采集 -->
+    <section class="view" id="view-mp">
+      <div class="page-head">
+        <div>
+          <h1>公众号整号采集</h1>
+          <p>粘贴任意 1 篇公众号文章链接（或输入公众号名），自动反查该号全部历史文章与贴图相册并批量采集原图</p>
+        </div>
+        <div class="row" id="mpAuthBar"></div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <input class="input" id="mpQueryInput" placeholder="粘贴任意 1 篇公众号文章链接（mp.weixin.qq.com/s/...），或输入公众号名称" style="flex:1">
+          <button class="btn btn-primary" id="mpIdentifyBtn">识别并加载历史</button>
+        </div>
+      </div>
+
+      <div id="mpCandidates"></div>
+      <div id="mpAccountArea"></div>
+    </section>
+
+    <!-- 4. 任务中心 -->
+    <section class="view" id="view-tasks">
+      <div class="page-head">
+        <div>
+          <h1>任务中心</h1>
+          <p>后台并发下载队列，自动完成视频号加密视频本地解密与公众号图片按作者归档</p>
+        </div>
+        <div class="row">
+          <button class="btn btn-secondary btn-sm" id="retryFailedBtn">重试失败任务</button>
+          <button class="btn btn-secondary btn-sm" id="clearDoneBtn">清除已完成</button>
+          <button class="btn btn-primary btn-sm" id="openDirBtn">打开保存目录</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-label">下载中</div><div class="stat-num" id="stRunning" style="color:var(--accent)">0</div></div>
+        <div class="stat-box"><div class="stat-label">等待队列</div><div class="stat-num" id="stQueued">0</div></div>
+        <div class="stat-box"><div class="stat-label">已完成</div><div class="stat-num" id="stDone" style="color:#059669">0</div></div>
+        <div class="stat-box"><div class="stat-label">失败</div><div class="stat-num" id="stFailed" style="color:var(--danger)">0</div></div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden" id="taskList"></div>
+    </section>
+
+    <!-- 5. 本地素材库 -->
+    <section class="view" id="view-library">
+      <div class="page-head">
+        <div>
+          <h1>本地素材库</h1>
+          <p>按作品浏览已采集的视频、贴图相册与公众号配图，支持软件内直接播放与快速定位文件</p>
+        </div>
+        <div class="row">
+          <button class="btn btn-secondary btn-sm" id="libRefreshBtn">刷新</button>
+          <button class="btn btn-primary btn-sm" id="libOpenDirBtn">打开所在目录</button>
+        </div>
+      </div>
+
+      <div class="row-between" style="margin-bottom:14px">
+        <div class="tabs" id="libTabs">
+          <button class="tab active" data-kind="all">全部</button>
+          <button class="tab" data-kind="video">视频</button>
+          <button class="tab" data-kind="mp_album">贴图相册</button>
+          <button class="tab" data-kind="mp_article">公众号配图</button>
+        </div>
+        <input class="input" id="libSearch" placeholder="搜索作者或标题…" style="width:240px;padding:7px 11px;font-size:13px">
+      </div>
+
+      <div id="libGrid"></div>
+    </section>
+
+    <!-- 6. 账号与设置 -->
+    <section class="view" id="view-settings">
+      <div class="page-head">
+        <div>
+          <h1>账号与设置</h1>
+          <p>所有登录态与下载文件均只保存在你自己的电脑本地，不经过任何第三方服务器</p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="row-between" style="margin-bottom:10px">
+            <b style="font-size:15px">腾讯元宝登录（视频号链接解析）</b>
+            <span class="pill" id="setYbPill">未登录</span>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">用于在「快捷采集」中通过分享链接解析无水印视频号 MP4。扫码后自动保存至本机。</p>
+          <div class="row">
+            <button class="btn btn-primary btn-sm" id="setYbQrBtn">微信扫码登录</button>
+            <button class="btn btn-secondary btn-sm" id="setYbClearBtn">退出登录</button>
+          </div>
+          <details style="margin-top:12px;font-size:12.5px;color:var(--muted)">
+            <summary style="cursor:pointer">手动粘贴 Cookie</summary>
+            <div class="row" style="margin-top:8px">
+              <input class="input" id="manualCookieInput" placeholder="hy_user=...; hy_token=..." style="flex:1;padding:7px 10px">
+              <button class="btn btn-secondary btn-sm" id="saveManualCookieBtn">保存</button>
+            </div>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="row-between" style="margin-bottom:10px">
+            <b style="font-size:15px">微信公众号后台（整号历史拉取）</b>
+            <span class="pill" id="setMpPill">未登录</span>
+          </div>
+          <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">用于在「公众号整号采集」中从 1 篇文章反查整号历史文章与贴图。任意免费个人订阅号扫码即可。</p>
+          <div class="row">
+            <button class="btn btn-primary btn-sm" id="setMpQrBtn">微信扫码登录公众号</button>
+            <button class="btn btn-secondary btn-sm" id="setMpClearBtn">退出登录</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <b style="font-size:15px;display:block;margin-bottom:14px">采集与存储偏好</b>
+        <div class="field">
+          <label>本地保存目录</label>
+          <div class="row">
+            <input class="input" id="cfgDir" style="flex:1">
+            <button class="btn btn-secondary" id="pickDirBtn">选择目录</button>
+            <button class="btn btn-secondary" id="revealCfgDirBtn">打开</button>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <label>默认视频清晰度</label>
+            <select class="input" id="cfgQuality">
+              <option value="h264">H.264 通用画质（兼容性最好）</option>
+              <option value="h265">H.265 高压缩画质</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>同时下载任务数</label>
+            <select class="input" id="cfgConcurrency">
+              <option value="1">1 个（最稳妥）</option>
+              <option value="2">2 个（推荐）</option>
+              <option value="3">3 个</option>
+              <option value="4">4 个</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>公众号自动跳过过小图片（过滤图标/追踪像素）</label>
+            <select class="input" id="cfgMinImg">
+              <option value="0">不过滤（保留全部图片）</option>
+              <option value="4096">跳过小于 4 KB 的图片（推荐）</option>
+              <option value="10240">跳过小于 10 KB 的图片</option>
+              <option value="25600">跳过小于 25 KB 的图片</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>主页捕获本地代理端口</label>
+            <input class="input" id="cfgProxyPort" type="number" min="1024" max="65535">
+          </div>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn btn-primary" id="saveCfgBtn">保存设置</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- QR Login Modal -->
+<div class="modal-mask" id="qrModal">
+  <div class="modal modal-sm">
+    <h3 id="qrModalTitle" style="margin:0 0 6px;font-size:17px">微信扫码登录</h3>
+    <p id="qrModalMsg" style="margin:0;font-size:13px;color:var(--muted)">正在准备二维码…</p>
+    <img id="qrModalImg" class="qr-img" alt="登录二维码" style="display:none">
+    <div id="qrLoading" style="padding:52px 0;color:var(--muted);font-size:13px">正在启动本机浏览器获取二维码…</div>
+    <div class="row" style="justify-content:center;margin-top:12px">
+      <button class="btn btn-secondary btn-sm" id="qrRefreshBtn">刷新二维码</button>
+      <button class="btn btn-secondary btn-sm" id="qrCloseBtn">关闭</button>
+    </div>
   </div>
-</main>
+</div>
+
+<!-- Media Viewer Modal -->
+<div class="modal-mask" id="viewerModal">
+  <div class="modal">
+    <div class="row-between">
+      <div>
+        <h3 id="viewerTitle" style="margin:0;font-size:16px"></h3>
+        <div id="viewerSub" style="font-size:12.5px;color:var(--muted);margin-top:2px"></div>
+      </div>
+      <div class="row">
+        <button class="btn btn-secondary btn-sm" id="viewerRevealBtn">在文件夹中显示</button>
+        <button class="btn btn-secondary btn-sm" id="viewerCloseBtn">关闭</button>
+      </div>
+    </div>
+    <div id="viewerBody"></div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
 <script>
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
+const state = {
+  view: "quick",
+  config: {},
+  yuanbao: {configured: false},
+  mp: {configured: false},
+  proxy: {running: false, ca_trusted: false, port: 8899},
+  quickItems: [],
+  captured: [],
+  captureAuthor: "ALL",
+  captureSelected: new Set(),
+  mpAccount: null,
+  mpArticles: [],
+  mpNextBegin: 0,
+  mpHasMore: false,
+  mpFilter: "all",
+  mpSelected: new Set(),
+  tasks: [],
+  library: [],
+  libFilter: "all",
+  qrKind: null,
+  qrTimer: null,
+};
 
-function safeHttp(url) {
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function imgProxy(url) {
+  if (!url) return "";
+  if (url.startsWith("/files/")) return url;
+  return "/api/img-proxy?url=" + encodeURIComponent(url);
+}
+function fmtBytes(n) {
+  n = Number(n || 0);
+  if (!n) return "0 B";
+  const u = ["B","KB","MB","GB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(1) : n) + " " + u[i];
+}
+function fmtDur(s) {
+  s = Number(s || 0);
+  if (!s) return "";
+  const m = Math.floor(s / 60), r = s % 60;
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
+function toast(msg, type = "") {
+  const el = document.createElement("div");
+  el.className = "toast " + type;
+  el.textContent = msg;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 3400);
+}
+async function api(url, body = null) {
+  const opts = body === null
+    ? {method: "GET"}
+    : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({ok: false, error: "响应解析失败"}));
+  if (!res.ok) {
+    const err = new Error(data.error || `请求失败 (${res.status})`);
+    err.need_login = !!data.need_login;
+    throw err;
+  }
+  return data;
+}
+
+/* Navigation */
+function switchView(name) {
+  state.view = name;
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+  if (name === "capture") refreshCapture();
+  if (name === "tasks") refreshTasks();
+  if (name === "library") refreshLibrary();
+  if (name === "settings") fillSettings();
+}
+document.querySelectorAll(".nav-item").forEach(b => b.onclick = () => switchView(b.dataset.view));
+
+/* Global state refresh */
+async function refreshState() {
   try {
-    const parsed = new URL(url);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") return url;
+    const d = await api("/api/state");
+    state.config = d.config || {};
+    state.yuanbao = d.yuanbao || {};
+    state.mp = d.mp || {};
+    state.proxy = d.proxy || {};
+    $("verTag").textContent = d.version || "2.0.0";
+    $("quickQuality").value = state.config.quality || "h264";
+    $("sideDirBtn").textContent = "目录：" + (state.config.download_dir || "");
+    $("sideDirBtn").title = state.config.download_dir || "";
+
+    $("ybDot").className = "dot " + (state.yuanbao.configured ? "ok" : "warn");
+    $("sideYbBtn").textContent = state.yuanbao.configured ? "已登录" : "扫码登录";
+    $("mpDot").className = "dot " + (state.mp.configured ? "ok" : "warn");
+    $("sideMpBtn").textContent = state.mp.configured ? "已登录" : "扫码登录";
+
+    $("proxyDot").style.display = state.proxy.running ? "inline-block" : "none";
+    const cCount = d.capture_count || 0;
+    $("captureBadge").style.display = (!state.proxy.running && cCount > 0) ? "inline-block" : "none";
+    $("captureBadge").textContent = cCount;
+
+    const activeTasks = (d.task_stats?.running || 0) + (d.task_stats?.queued || 0);
+    $("taskBadge").style.display = activeTasks > 0 ? "inline-block" : "none";
+    $("taskBadge").textContent = activeTasks;
+
+    renderMpAuthBar();
+    renderProxyHeader();
+    if (state.view === "settings") fillSettings();
+  } catch (e) {}
+}
+
+/* QR Login Modal */
+async function openQrModal(kind) {
+  state.qrKind = kind;
+  $("qrModalTitle").textContent = kind === "mp" ? "微信公众号后台扫码登录" : "腾讯元宝微信扫码登录";
+  $("qrModalMsg").textContent = kind === "mp"
+    ? "请使用微信扫码，选择你的公众号（个人订阅号即可）确认登录"
+    : "请使用微信扫码并确认登录，用于解析视频号无水印链接";
+  $("qrModalImg").style.display = "none";
+  $("qrLoading").style.display = "block";
+  $("qrModal").classList.add("open");
+  try {
+    await api(`/api/auth/${kind}/qr/start`, {});
+    pollQr();
+  } catch (e) {
+    $("qrLoading").textContent = e.message;
+  }
+}
+function closeQrModal() {
+  if (state.qrTimer) { clearTimeout(state.qrTimer); state.qrTimer = null; }
+  if (state.qrKind) api(`/api/auth/${state.qrKind}/qr/cancel`, {}).catch(() => {});
+  state.qrKind = null;
+  $("qrModal").classList.remove("open");
+}
+async function pollQr() {
+  if (!state.qrKind) return;
+  try {
+    const d = await api(`/api/auth/${state.qrKind}/qr/status`);
+    const qr = d.qr || {};
+    $("qrModalMsg").textContent = qr.message || "";
+    if (qr.image) {
+      $("qrModalImg").src = qr.image;
+      $("qrModalImg").style.display = "block";
+      $("qrLoading").style.display = "none";
+    }
+    if (qr.status === "success") {
+      toast("登录成功，已保存到本机", "ok");
+      closeQrModal();
+      refreshState();
+      return;
+    }
+    if (qr.status === "error" || qr.status === "expired") {
+      $("qrModalImg").style.display = "none";
+      $("qrLoading").style.display = "block";
+      $("qrLoading").textContent = qr.message || "获取二维码失败，请点击刷新";
+      return;
+    }
+  } catch (e) {}
+  state.qrTimer = setTimeout(pollQr, 1100);
+}
+$("qrCloseBtn").onclick = closeQrModal;
+$("qrRefreshBtn").onclick = () => state.qrKind && openQrModal(state.qrKind);
+$("sideYbBtn").onclick = () => openQrModal("yuanbao");
+$("sideMpBtn").onclick = () => openQrModal("mp");
+$("sideDirBtn").onclick = () => api("/api/fs/reveal", {});
+
+/* 1. Quick Collect */
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const txt = await f.text();
+  $("quickInput").value = ($("quickInput").value ? $("quickInput").value + "\n" : "") + txt;
+  e.target.value = "";
+  toast(`已导入 ${f.name}`, "ok");
+};
+$("quickClearBtn").onclick = () => {
+  $("quickInput").value = "";
+  state.quickItems = [];
+  $("quickResults").innerHTML = "";
+};
+$("quickPreviewBtn").onclick = async () => {
+  const text = $("quickInput").value.trim();
+  if (!text) return toast("请先粘贴视频号或公众号链接", "err");
+  const btn = $("quickPreviewBtn");
+  btn.disabled = true; btn.textContent = "正在解析…";
+  try {
+    const d = await api("/api/preview", {text, quality: $("quickQuality").value});
+    state.quickItems = (d.items || []).map((it, idx) => ({
+      ...it,
+      _idx: idx,
+      _checked: !!it.ok,
+      _selectedImages: new Set(it.images || []),
+    }));
+    renderQuickResults();
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false; btn.textContent = "解析预览";
+  }
+};
+$("quickDirectBtn").onclick = async () => {
+  const text = $("quickInput").value.trim();
+  if (!text) return toast("请先粘贴链接", "err");
+  const urls = text.match(/https?:\/\/[^\s<>"'，。；、）]+/gi) || [];
+  if (!urls.length) return toast("未找到有效链接", "err");
+  const quality = $("quickQuality").value;
+  const items = urls.map(u => ({
+    task_type: u.includes("mp.weixin.qq.com") ? "mp_article" : "link",
+    url: u.replace(/[.,);」』]+$/, ""),
+    quality,
+  }));
+  try {
+    await api("/api/tasks/enqueue", {items});
+    toast(`已加入 ${items.length} 个下载任务`, "ok");
+    refreshState();
+    switchView("tasks");
+  } catch (e) {
+    toast(e.message, "err");
+  }
+};
+
+function renderQuickResults() {
+  const box = $("quickResults");
+  if (!state.quickItems.length) { box.innerHTML = ""; return; }
+  const checkedCount = state.quickItems.filter(i => i.ok && i._checked).length;
+  let html = `<div class="row-between" style="margin-bottom:12px">
+    <div class="row">
+      <b>解析结果 (${state.quickItems.length})</b>
+      <button class="btn btn-secondary btn-sm" onclick="toggleAllQuick(true)">全选</button>
+      <button class="btn btn-secondary btn-sm" onclick="toggleAllQuick(false)">取消全选</button>
+    </div>
+    <button class="btn btn-primary" onclick="enqueueQuickSelected()" ${checkedCount ? "" : "disabled"}>加入下载队列 (${checkedCount})</button>
+  </div>`;
+
+  for (const it of state.quickItems) {
+    if (!it.ok) {
+      html += `<div class="preview-item">
+        <div class="row-between">
+          <div><span class="pill err">解析失败</span> <span style="font-size:13px;margin-left:6px">${esc(it.error)}</span>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">${esc(it.url)}</div>
+          </div>
+          ${it.need_login ? `<button class="btn btn-primary btn-sm" onclick="openQrModal('yuanbao')">扫码登录元宝</button>` : ""}
+        </div>
+      </div>`;
+      continue;
+    }
+    const tag = it.kind === "sph_video" ? '<span class="pill ok">视频号视频</span>'
+      : it.kind === "sph_images" ? '<span class="pill ok">视频号图文</span>'
+      : it.kind === "mp_album" ? '<span class="pill album">公众号贴图相册</span>'
+      : '<span class="pill">公众号文章配图</span>';
+    const isMp = it.kind === "mp_article" || it.kind === "mp_album";
+    html += `<div class="preview-item">
+      <div class="preview-head">
+        <input type="checkbox" ${it._checked ? "checked" : ""} onchange="toggleQuick(${it._idx}, this.checked)" style="margin-top:4px;width:17px;height:17px;accent-color:var(--accent)">
+        ${it.cover_url ? `<img class="preview-thumb" src="${imgProxy(it.cover_url)}">` : ""}
+        <div style="flex:1;min-width:0">
+          <div class="row" style="gap:8px;margin-bottom:4px">${tag} <span style="font-size:12.5px;color:var(--muted)">${esc(it.author || "")}</span></div>
+          <div style="font-weight:600;font-size:14px">${esc(it.title || it.url)}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">
+            ${it.has_video ? `可下载 MP4 · ${it.video_codec || "H.264"} ${it.duration ? "· " + fmtDur(it.duration) : ""}` : ""}
+            ${isMp ? `共提取 ${it.image_count} 张原图（已选 ${it._selectedImages.size} 张）` : ""}
+            ${it.notice ? " · " + esc(it.notice) : ""}
+          </div>
+        </div>
+      </div>`;
+    if (isMp && it.images && it.images.length) {
+      html += `<div class="img-pick-grid">` + it.images.slice(0, 60).map((u, i) => {
+        const on = it._selectedImages.has(u);
+        return `<div class="img-pick ${on ? "on" : ""}" onclick="toggleQuickImg(${it._idx}, ${i})">
+          <img src="${imgProxy(u)}" loading="lazy">
+          <span>${on ? "✓" : i + 1}</span>
+        </div>`;
+      }).join("") + `</div>`;
+    }
+    html += `</div>`;
+  }
+  box.innerHTML = html;
+}
+window.toggleQuick = (idx, v) => { state.quickItems[idx]._checked = v; renderQuickResults(); };
+window.toggleAllQuick = v => { state.quickItems.forEach(i => { if (i.ok) i._checked = v; }); renderQuickResults(); };
+window.toggleQuickImg = (idx, imgIdx) => {
+  const it = state.quickItems[idx];
+  const u = it.images[imgIdx];
+  if (it._selectedImages.has(u)) it._selectedImages.delete(u); else it._selectedImages.add(u);
+  renderQuickResults();
+};
+window.enqueueQuickSelected = async () => {
+  const chosen = state.quickItems.filter(i => i.ok && i._checked);
+  if (!chosen.length) return;
+  const quality = $("quickQuality").value;
+  const items = chosen.map(it => ({
+    task_type: (it.kind === "mp_article" || it.kind === "mp_album") ? "mp_article" : "link",
+    url: it.url,
+    title: it.title,
+    author: it.author,
+    cover_url: it.cover_url,
+    quality,
+    selected_images: it._selectedImages.size ? Array.from(it._selectedImages) : undefined,
+  }));
+  try {
+    await api("/api/tasks/enqueue", {items});
+    toast(`已加入 ${items.length} 个任务到下载队列`, "ok");
+    refreshState();
+    switchView("tasks");
+  } catch (e) {
+    toast(e.message, "err");
+  }
+};
+
+/* 2. WeChat Channels Profile Capture */
+function renderProxyHeader() {
+  const p = state.proxy || {};
+  $("certPill").textContent = p.ca_trusted ? "本机证书已信任" : "本机证书未安装";
+  $("certPill").className = "pill " + (p.ca_trusted ? "ok" : "warn");
+  $("installCertBtn").style.display = p.ca_trusted ? "none" : "inline-flex";
+
+  const wm = p.wechat_mode || {};
+  if (wm.found) {
+    $("wechatModePill").style.display = "inline-flex";
+    $("wechatModePill").textContent = wm.enabled ? "微信 4.2 兼容模式：已开启" : "微信 4.2 兼容模式：未开启（需开启）";
+    $("wechatModePill").className = "pill " + (wm.enabled ? "ok" : "warn");
+    $("wechatModeBtn").style.display = "inline-flex";
+    $("wechatModeBtn").textContent = wm.enabled ? "恢复微信默认模式" : "开启微信 4.2 兼容模式";
+  } else {
+    $("wechatModePill").style.display = "none";
+    $("wechatModeBtn").style.display = "none";
+  }
+
+  $("sysProxyPill").textContent = p.system_proxy ? `系统代理：已生效 (127.0.0.1:${p.port})` : "系统代理：未生效";
+  $("sysProxyPill").className = "pill " + (p.system_proxy ? "ok" : (p.running ? "err" : ""));
+  $("mitmHitsPill").textContent = `已收到视频号请求：${p.mitm_hits || 0} 次`;
+  $("mitmHitsPill").className = "pill " + ((p.mitm_hits || 0) > 0 ? "ok" : "");
+  $("autoScrollChk").checked = p.auto_scroll !== false;
+
+  $("toggleProxyBtn").textContent = p.running ? "停止主页捕获" : "开启主页捕获";
+  $("toggleProxyBtn").className = "btn " + (p.running ? "btn-danger" : "btn-primary");
+  $("proxyTitle").textContent = p.running
+    ? (p.system_proxy ? `正在监听视频号主页（127.0.0.1:${p.port}）` : `代理已监听端口 ${p.port}，但系统代理未生效`)
+    : "捕获服务未启动";
+  $("proxySub").textContent = p.running
+    ? (p.system_proxy
+        ? "打开电脑版微信进入任意视频号博主主页，右下角将出现「微拾」悬浮条并可自动翻页采集。"
+        : "系统代理未能自动开启（可能取消了管理员授权），请重新点击开关并同意授权，或手动将系统 HTTPS 代理设为 127.0.0.1:" + p.port)
+    : "点击右上角「开启主页捕获」后，打开电脑版微信进入视频号博主主页即可自动翻页采集。";
+}
+
+$("wechatModeBtn").onclick = async () => {
+  const enable = !(state.proxy?.wechat_mode?.enabled);
+  try {
+    const d = await api("/api/capture/wechat-mode", {enable});
+    state.proxy = d.proxy || state.proxy;
+    renderProxyHeader();
+    toast(d.message || "已更新微信兼容模式", d.ok ? "ok" : "err");
+  } catch (e) {
+    toast(e.message, "err");
+  }
+};
+
+$("autoScrollChk").onchange = async e => {
+  try {
+    const d = await api("/api/capture/auto-scroll", {enabled: e.target.checked});
+    state.proxy = d.proxy || state.proxy;
+    toast(e.target.checked ? "已开启：进入博主主页自动翻页采集" : "已改为手动点击悬浮条开始翻页", "ok");
   } catch (err) {}
-  return "";
+};
+
+$("installCertBtn").onclick = async () => {
+  const btn = $("installCertBtn");
+  btn.disabled = true; btn.textContent = "等待系统授权…";
+  try {
+    const d = await api("/api/capture/cert/install", {});
+    state.proxy = d.proxy || state.proxy;
+    renderProxyHeader();
+    toast(d.message || (d.ok ? "证书安装成功" : "证书安装失败"), d.ok ? "ok" : "err");
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false; btn.textContent = "安装本机证书";
+  }
+};
+
+$("toggleProxyBtn").onclick = async () => {
+  const running = !!state.proxy.running;
+  try {
+    const d = await api(running ? "/api/capture/stop" : "/api/capture/start", {});
+    state.proxy = d.proxy || {};
+    renderProxyHeader();
+    refreshState();
+    toast(running ? "已停止捕获并恢复系统网络代理" : "已开启主页捕获，请打开电脑版微信浏览博主主页", "ok");
+  } catch (e) {
+    toast(e.message, "err");
+  }
+};
+
+async function refreshCapture() {
+  try {
+    const d = await api("/api/capture/status");
+    state.proxy = d.proxy || {};
+    state.captured = d.items || [];
+    renderProxyHeader();
+    renderCaptureGrid();
+  } catch (e) {}
 }
 
-async function api(path, options) {
-  const response = await fetch(path, options);
-  let payload = {};
-  try { payload = await response.json(); } catch (err) {}
-  if (!response.ok) {
-    const error = new Error(payload.error || payload.message || "请求失败");
-    error.payload = payload;
-    throw error;
-  }
-  return payload;
-}
-
-function renderStatus(status) {
-  const chip = $("cookie-chip");
-  chip.textContent = status.ready ? "已登录" : "未登录";
-  chip.classList.toggle("on", !!status.ready);
-  $("cookie-msg").textContent = status.ready
-    ? "登录态已写在本机，可以下载。"
-    : "还没有可用登录态。缺少：" + (status.missing || []).join("、");
-}
-
-function fileHref(file) {
-  return "/files/" + String(file.rel || "").split("/").map(encodeURIComponent).join("/");
-}
-
-function renderCard(meta, extra) {
-  const box = $("result");
-  box.replaceChildren();
-  const files = (extra && extra.files) || [];
-  const video = files.find((file) => file.kind === "video" && /\.mp4$/i.test(file.name || ""));
-  const coverFile = files.find((file) => file.kind === "cover");
-  const images = files.filter((file) => file.kind === "image");
-  const poster = coverFile ? fileHref(coverFile) : (meta && safeHttp(meta.cover_url));
-
-  if (!meta && !video && !images.length) {
-    const p = document.createElement("p");
-    p.className = extra && extra.error ? "err" : "empty";
-    p.textContent = (extra && extra.text) || "解析结果会显示在这里。";
-    box.appendChild(p);
-    appendBar(box, extra);
-    return;
-  }
-
-  if (video) {
-    const stage = document.createElement("div");
-    stage.className = "stage";
-    const player = document.createElement("video");
-    player.className = "player";
-    player.controls = true;
-    player.playsInline = true;
-    player.preload = "metadata";
-    player.src = fileHref(video);
-    if (poster) player.poster = poster;
-    stage.appendChild(player);
-    box.appendChild(stage);
-    if (meta && meta.video_codec === "h265") {
-      const note = document.createElement("p");
-      note.className = "muted";
-      note.textContent = "这是 H.265，有的浏览器播不了。播不了就点下面的下载。";
-      box.appendChild(note);
-    }
-  } else if (images.length) {
-    const grid = document.createElement("div");
-    grid.className = "shots";
-    images.forEach((file) => {
-      const img = document.createElement("img");
-      img.className = "shot";
-      img.alt = "";
-      img.src = fileHref(file);
-      grid.appendChild(img);
-    });
-    box.appendChild(grid);
-  } else if (poster) {
-    const stage = document.createElement("div");
-    stage.className = "stage";
-    const img = document.createElement("img");
-    img.className = "cover";
-    img.alt = "";
-    img.src = poster;
-    stage.appendChild(img);
-    box.appendChild(stage);
-  }
-
-  if (meta) {
-    const wrap = document.createElement("div");
-    wrap.className = "meta";
-    const title = document.createElement("h2");
-    title.textContent = meta.title || "无文案";
-    wrap.appendChild(title);
-    const author = document.createElement("p");
-    author.className = "muted author";
-    author.textContent = meta.author || "未知作者";
-    wrap.appendChild(author);
-    if (meta.source !== "mp" && meta.interactions) {
-      const counts = document.createElement("div");
-      counts.className = "counts";
-      [["like", "赞"], ["fav", "收藏"], ["forward", "转发"], ["comment", "评论"]].forEach(([key, label]) => {
-        const span = document.createElement("span");
-        span.className = "stat";
-        const strong = document.createElement("strong");
-        strong.textContent = String(meta.interactions[key] || 0);
-        span.appendChild(strong);
-        span.appendChild(document.createTextNode(label));
-        counts.appendChild(span);
-      });
-      wrap.appendChild(counts);
-    }
-    box.appendChild(wrap);
-  }
-
-  appendBar(box, extra);
-  if (extra && extra.text) {
-    const p = document.createElement("p");
-    p.className = extra.error ? "err" : "muted";
-    p.textContent = extra.text;
-    box.appendChild(p);
-  }
-  if (files.length) {
-    const names = {video: "下载视频", cover: "下载封面", image: "下载图片", audio: "下载音频"};
-    const actions = document.createElement("div");
-    actions.className = "file-actions";
-    files.forEach((file) => {
-      const link = document.createElement("a");
-      link.className = file.kind === "video" ? "button" : "button ghost";
-      link.href = fileHref(file);
-      link.download = file.name || "download";
-      link.textContent = names[file.kind] || ("下载 " + (file.name || "文件"));
-      actions.appendChild(link);
-      if (file.warning) {
-        const note = document.createElement("span");
-        note.className = "err";
-        note.textContent = file.warning;
-        actions.appendChild(note);
-      }
-    });
-    box.appendChild(actions);
-  }
-  (extra && extra.warnings || []).forEach((warning) => {
-    const p = document.createElement("p");
-    p.className = "err";
-    p.textContent = warning;
-    box.appendChild(p);
+function filteredCaptured() {
+  const q = ($("captureSearch").value || "").trim().toLowerCase();
+  return state.captured.filter(it => {
+    if (state.captureAuthor !== "ALL" && it.author !== state.captureAuthor) return false;
+    if (q && !(it.title.toLowerCase().includes(q) || it.author.toLowerCase().includes(q))) return false;
+    return true;
   });
 }
 
-function appendBar(box, extra) {
-  if (!extra || !extra.total || extra.done == null || extra.files) return;
-  const bar = document.createElement("div");
-  bar.className = "bar";
-  const fill = document.createElement("div");
-  fill.style.width = Math.min(100, Math.round(extra.done * 100 / extra.total)) + "%";
-  bar.appendChild(fill);
-  box.appendChild(bar);
-}
-
-let qrGen = 0;
-
-function qrSrc(payload) {
-  const image = payload && payload.image;
-  return typeof image === "string" && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(image) ? image : "";
-}
-
-function showQr(payload) {
-  const img = $("qr-img");
-  const box = $("qr-box");
-  const src = qrSrc(payload);
-  const status = payload && payload.status;
-  if (src) {
-    if (img.getAttribute("src") !== src) img.src = src;
-    box.classList.add("show");
-  } else if (status !== "starting" && status !== "waiting") {
-    img.removeAttribute("src");
-    box.classList.remove("show");
+function renderCaptureGrid() {
+  const counts = {};
+  for (const it of state.captured) counts[it.author] = (counts[it.author] || 0) + 1;
+  let pills = `<button class="pill ${state.captureAuthor === "ALL" ? "ok" : ""}" style="cursor:pointer" onclick="setCaptureAuthor('ALL')">全部作者 (${state.captured.length})</button>`;
+  for (const [author, cnt] of Object.entries(counts)) {
+    pills += `<button class="pill ${state.captureAuthor === author ? "ok" : ""}" style="cursor:pointer" onclick="setCaptureAuthor(${JSON.stringify(author)})">${esc(author)} (${cnt})</button>`;
   }
-  $("qr-msg").textContent = String((payload && payload.message) || "").replace(/data:image\/\S+/g, "").slice(0, 180);
-  $("qr-start").textContent = status === "starting" || status === "waiting" ? "刷新二维码" : "微信扫码登录";
+  $("captureAuthorPills").innerHTML = pills;
+
+  const list = filteredCaptured();
+  const selCount = list.filter(i => state.captureSelected.has(i.id)).length;
+  $("captureDownloadBtn").disabled = selCount === 0;
+  $("captureDownloadBtn").textContent = `批量下载已选 (${selCount})`;
+
+  if (!list.length) {
+    $("captureGrid").innerHTML = `<div class="card empty"><b>暂未捕获到视频</b>开启捕获后，在电脑版微信打开视频号博主主页并向下滑动，视频会自动实时出现在这里。</div>`;
+    return;
+  }
+  $("captureGrid").innerHTML = `<div class="media-grid">` + list.map(it => {
+    const on = state.captureSelected.has(it.id);
+    return `<div class="media-card ${on ? "selected" : ""}">
+      <div class="thumb-box" onclick="toggleCaptureItem(${JSON.stringify(it.id)})">
+        ${it.cover_url ? `<img src="${imgProxy(it.cover_url)}" loading="lazy">` : `<div class="thumb-placeholder">视频封面</div>`}
+        <span class="thumb-tag">${it.decode_key ? "自动解密" : "直链"}</span>
+        ${it.duration ? `<span class="thumb-dur">${fmtDur(it.duration)}</span>` : ""}
+        <input class="thumb-check" type="checkbox" ${on ? "checked" : ""} onclick="event.stopPropagation();toggleCaptureItem(${JSON.stringify(it.id)})">
+      </div>
+      <div class="media-body">
+        <div class="media-title" title="${esc(it.title)}">${esc(it.title)}</div>
+        <div class="media-meta">
+          <span>${esc(it.author)}</span>
+          <button class="btn btn-secondary btn-sm" onclick="downloadCapturedOne(${JSON.stringify(it.id)})">下载</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("") + `</div>`;
+}
+window.setCaptureAuthor = a => { state.captureAuthor = a; renderCaptureGrid(); };
+window.toggleCaptureItem = id => {
+  if (state.captureSelected.has(id)) state.captureSelected.delete(id);
+  else state.captureSelected.add(id);
+  renderCaptureGrid();
+};
+$("captureSearch").oninput = renderCaptureGrid;
+$("captureSelectAllBtn").onclick = () => {
+  const list = filteredCaptured();
+  const allOn = list.length && list.every(i => state.captureSelected.has(i.id));
+  list.forEach(i => allOn ? state.captureSelected.delete(i.id) : state.captureSelected.add(i.id));
+  renderCaptureGrid();
+};
+$("captureClearBtn").onclick = async () => {
+  await api("/api/capture/clear", {});
+  state.captured = []; state.captureSelected.clear(); state.captureAuthor = "ALL";
+  renderCaptureGrid(); refreshState();
+};
+window.downloadCapturedOne = async id => {
+  const item = state.captured.find(i => i.id === id);
+  if (!item) return;
+  await api("/api/tasks/enqueue", {items: [{...item, task_type: "captured_video"}]});
+  toast("已加入下载队列", "ok");
+  refreshState();
+};
+$("captureDownloadBtn").onclick = async () => {
+  const chosen = filteredCaptured().filter(i => state.captureSelected.has(i.id));
+  if (!chosen.length) return;
+  await api("/api/tasks/enqueue", {items: chosen.map(i => ({...i, task_type: "captured_video"}))});
+  toast(`已将 ${chosen.length} 条视频加入下载队列`, "ok");
+  refreshState();
+  switchView("tasks");
+};
+
+/* 3. Official Account Whole-Account Scraper */
+function renderMpAuthBar() {
+  const box = $("mpAuthBar");
+  if (!box) return;
+  if (state.mp.configured) {
+    box.innerHTML = `<span class="pill ok">已登录：${esc(state.mp.nickname || "公众号后台")}</span>
+      <button class="btn btn-secondary btn-sm" onclick="openQrModal('mp')">切换账号</button>`;
+  } else {
+    box.innerHTML = `<span class="pill warn">未登录公众号后台</span>
+      <button class="btn btn-primary btn-sm" onclick="openQrModal('mp')">扫码登录（个人订阅号即可）</button>`;
+  }
 }
 
-async function beginQr(restart) {
-  qrGen += 1;
-  const gen = qrGen;
-  $("qr-start").disabled = true;
-  showQr({status: "starting", message: "正在打开登录二维码，请稍等"});
+$("mpIdentifyBtn").onclick = async () => {
+  const text = $("mpQueryInput").value.trim();
+  if (!text) return toast("请粘贴 1 篇公众号文章链接，或输入公众号名称", "err");
+  const btn = $("mpIdentifyBtn");
+  btn.disabled = true; btn.textContent = "正在识别…";
+  $("mpCandidates").innerHTML = "";
   try {
-    const payload = await api("/api/login/qr", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(restart ? {restart: true} : {})
-    });
-    if (gen !== qrGen) return;
-    showQr(payload);
-    if (payload.status === "success") await refreshStatus();
-    else if (payload.status === "starting" || payload.status === "waiting") setTimeout(() => pollQr(gen), 800);
-  } catch (err) {
-    if (gen === qrGen) $("qr-msg").textContent = err.message;
+    const d = await api("/api/mp/identify", {text});
+    if (d.mode === "candidates") {
+      renderMpCandidates(d.candidates || []);
+    } else {
+      state.mpAccount = d.account;
+      state.mpArticles = d.page?.items || [];
+      state.mpNextBegin = d.page?.next_begin || 0;
+      state.mpHasMore = !!d.page?.has_more;
+      state.mpSelected.clear();
+      renderMpAccountArea();
+    }
+  } catch (e) {
+    toast(e.message, "err");
+    if (e.need_login) openQrModal("mp");
   } finally {
-    $("qr-start").disabled = false;
+    btn.disabled = false; btn.textContent = "识别并加载历史";
   }
+};
+
+function renderMpCandidates(list) {
+  $("mpCandidates").innerHTML = `<div class="card"><b style="display:block;margin-bottom:10px">请选择目标公众号</b>` +
+    list.map(c => `<div class="article-row" style="cursor:pointer" onclick='pickMpCandidate(${JSON.stringify(c)})'>
+      ${c.avatar ? `<img class="article-cover" style="width:44px;height:44px;border-radius:50%" src="${imgProxy(c.avatar)}">` : ""}
+      <div class="article-info">
+        <div class="article-title">${esc(c.nickname)} ${c.alias ? `<span style="font-weight:400;color:var(--muted)">(${esc(c.alias)})</span>` : ""}</div>
+        <div class="article-sub">${esc(c.signature || "点击加载历史文章与贴图相册")}</div>
+      </div>
+      <button class="btn btn-secondary btn-sm">选择</button>
+    </div>`).join("") + `</div>`;
+}
+window.pickMpCandidate = async c => {
+  $("mpCandidates").innerHTML = "";
+  try {
+    const d = await api("/api/mp/articles", {biz: c.biz, begin: 0, count: 10});
+    state.mpAccount = c;
+    state.mpArticles = d.items || [];
+    state.mpNextBegin = d.next_begin || 0;
+    state.mpHasMore = !!d.has_more;
+    state.mpSelected.clear();
+    renderMpAccountArea();
+  } catch (e) {
+    toast(e.message, "err");
+    if (e.need_login) openQrModal("mp");
+  }
+};
+
+function filteredMpArticles() {
+  return state.mpArticles.filter(a => state.mpFilter === "all" || a.kind === state.mpFilter);
 }
 
-async function pollQr(gen) {
-  if (gen !== qrGen) return;
+function renderMpAccountArea() {
+  const box = $("mpAccountArea");
+  if (!state.mpAccount) { box.innerHTML = ""; return; }
+  const list = filteredMpArticles();
+  const selCount = list.filter(a => state.mpSelected.has(a.url)).length;
+  box.innerHTML = `<div class="card" style="padding:0;overflow:hidden">
+    <div style="padding:16px 18px;border-bottom:1px solid var(--line)" class="row-between">
+      <div>
+        <b style="font-size:16px">${esc(state.mpAccount.nickname || "公众号")}</b>
+        <span style="font-size:12.5px;color:var(--muted);margin-left:8px">已加载 ${state.mpArticles.length} 篇</span>
+      </div>
+      <div class="row">
+        <div class="tabs">
+          <button class="tab ${state.mpFilter === "all" ? "active" : ""}" onclick="setMpFilter('all')">全部</button>
+          <button class="tab ${state.mpFilter === "album" ? "active" : ""}" onclick="setMpFilter('album')">贴图相册</button>
+          <button class="tab ${state.mpFilter === "article" ? "active" : ""}" onclick="setMpFilter('article')">图文文章</button>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="toggleAllMp()">全选当前</button>
+        <button class="btn btn-primary btn-sm" onclick="enqueueMpSelected()" ${selCount ? "" : "disabled"}>批量采集图片 (${selCount})</button>
+      </div>
+    </div>
+    <div>${list.length ? list.map(a => {
+      const on = state.mpSelected.has(a.url);
+      return `<div class="article-row">
+        <input type="checkbox" ${on ? "checked" : ""} onchange="toggleMpItem(${JSON.stringify(a.url)}, this.checked)" style="width:17px;height:17px;accent-color:var(--accent)">
+        ${a.cover ? `<img class="article-cover" src="${imgProxy(a.cover)}" loading="lazy">` : ""}
+        <div class="article-info">
+          <div class="article-title">${esc(a.title)}</div>
+          <div class="article-sub">
+            <span class="pill ${a.kind === "album" ? "album" : ""}" style="padding:1px 7px;font-size:11px">${a.kind === "album" ? "贴图相册" : "图文文章"}</span>
+            <span>${esc(a.create_time)}</span>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick='enqueueMpOne(${JSON.stringify(a)})'>采集图片</button>
+      </div>`;
+    }).join("") : `<div class="empty">当前分类下暂无内容</div>`}</div>
+    ${state.mpHasMore ? `<div style="padding:14px;text-align:center;border-top:1px solid var(--line)">
+      <button class="btn btn-secondary" id="mpLoadMoreBtn" onclick="loadMoreMp()">加载更多历史文章</button>
+    </div>` : ""}
+  </div>`;
+}
+window.setMpFilter = f => { state.mpFilter = f; renderMpAccountArea(); };
+window.toggleMpItem = (u, v) => { v ? state.mpSelected.add(u) : state.mpSelected.delete(u); renderMpAccountArea(); };
+window.toggleAllMp = () => {
+  const list = filteredMpArticles();
+  const allOn = list.length && list.every(a => state.mpSelected.has(a.url));
+  list.forEach(a => allOn ? state.mpSelected.delete(a.url) : state.mpSelected.add(a.url));
+  renderMpAccountArea();
+};
+window.loadMoreMp = async () => {
+  const btn = $("mpLoadMoreBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "加载中…"; }
   try {
-    const payload = await api("/api/login/qr");
-    if (gen !== qrGen) return;
-    showQr(payload);
-    if (payload.status === "success") {
-      await refreshStatus();
+    const d = await api("/api/mp/articles", {biz: state.mpAccount.biz, begin: state.mpNextBegin, count: 10});
+    const seen = new Set(state.mpArticles.map(a => a.url));
+    for (const it of (d.items || [])) if (!seen.has(it.url)) state.mpArticles.push(it);
+    state.mpNextBegin = d.next_begin || state.mpNextBegin;
+    state.mpHasMore = !!d.has_more;
+    renderMpAccountArea();
+  } catch (e) {
+    toast(e.message, "err");
+    if (btn) { btn.disabled = false; btn.textContent = "加载更多历史文章"; }
+  }
+};
+window.enqueueMpOne = async a => {
+  await api("/api/tasks/enqueue", {items: [{task_type: "mp_article", url: a.url, title: a.title, author: state.mpAccount?.nickname || "", cover_url: a.cover}]});
+  toast("已加入下载队列", "ok");
+  refreshState();
+};
+window.enqueueMpSelected = async () => {
+  const chosen = filteredMpArticles().filter(a => state.mpSelected.has(a.url));
+  if (!chosen.length) return;
+  await api("/api/tasks/enqueue", {items: chosen.map(a => ({
+    task_type: "mp_article", url: a.url, title: a.title, author: state.mpAccount?.nickname || "", cover_url: a.cover,
+  }))});
+  toast(`已将 ${chosen.length} 篇文章/贴图加入下载队列`, "ok");
+  refreshState();
+  switchView("tasks");
+};
+
+/* 4. Task Center */
+async function refreshTasks() {
+  try {
+    const d = await api("/api/tasks");
+    state.tasks = d.items || [];
+    const s = d.stats || {};
+    $("stRunning").textContent = s.running || 0;
+    $("stQueued").textContent = s.queued || 0;
+    $("stDone").textContent = s.done || 0;
+    $("stFailed").textContent = s.failed || 0;
+    const box = $("taskList");
+    if (!state.tasks.length) {
+      box.innerHTML = `<div class="empty"><b>还没有下载任务</b>在「快捷采集」「视频号主页捕获」或「公众号整号采集」中添加作品即可开始下载。</div>`;
       return;
     }
-    if (payload.status === "error" || payload.status === "expired" || payload.status === "idle") return;
-    setTimeout(() => pollQr(gen), 1000);
-  } catch (err) {
-    if (gen === qrGen) $("qr-msg").textContent = err.message;
-  }
+    box.innerHTML = state.tasks.map(t => {
+      const badge = t.status === "done" ? '<span class="pill ok">已完成</span>'
+        : t.status === "running" ? `<span class="pill warn">${esc(t.stage)}</span>`
+        : t.status === "failed" ? '<span class="pill err">失败</span>'
+        : '<span class="pill">排队中</span>';
+      return `<div class="task-row">
+        <div style="flex:1;min-width:0">
+          <div class="row" style="gap:8px">${badge} <b style="font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title)}</b></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px">
+            ${t.author ? esc(t.author) + " · " : ""}
+            ${t.status === "failed" ? `<span style="color:var(--danger)">${esc(t.error)}</span>` : (t.total_bytes ? `${fmtBytes(t.done_bytes)} / ${fmtBytes(t.total_bytes)}` : esc(t.stage))}
+            ${t.files?.length ? ` · 已保存 ${t.files.length} 个文件` : ""}
+          </div>
+          <div class="prog-bar"><div class="prog-fill ${t.status === "failed" ? "err" : ""}" style="width:${t.status === "done" ? 100 : (t.progress || (t.status === "running" ? 12 : 0))}%"></div></div>
+        </div>
+        <div class="row">
+          ${t.status === "failed" ? `<button class="btn btn-secondary btn-sm" onclick="retryTask(${JSON.stringify(t.id)})">重试</button>` : ""}
+          ${t.directory ? `<button class="btn btn-secondary btn-sm" onclick="revealPath(${JSON.stringify(t.directory)})">打开文件夹</button>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+  } catch (e) {}
 }
+window.retryTask = async id => { await api("/api/tasks/retry", {id}); refreshTasks(); refreshState(); };
+window.revealPath = path => api("/api/fs/reveal", {path});
+$("retryFailedBtn").onclick = async () => { const d = await api("/api/tasks/retry", {}); toast(`已重试 ${d.retried} 个任务`, "ok"); refreshTasks(); };
+$("clearDoneBtn").onclick = async () => { await api("/api/tasks/clear", {}); refreshTasks(); refreshState(); };
+$("openDirBtn").onclick = () => api("/api/fs/reveal", {});
 
-$("qr-start").addEventListener("click", () => beginQr(true));
-
-async function refreshStatus() {
+/* 5. Media Library */
+async function refreshLibrary() {
   try {
-    const status = await api("/api/status");
-    renderStatus(status);
-    if (status.download_dir) $("save-dir").textContent = "文件保存在 " + status.download_dir;
-    if (status.ready) showQr({status: "success", message: "已登录，登录态已保存"});
-    return status;
-  } catch (err) {
-    $("cookie-chip").textContent = "无法连接";
-    $("cookie-msg").textContent = err.message;
-    return null;
-  }
+    const d = await api("/api/library");
+    state.library = d.items || [];
+    renderLibrary();
+  } catch (e) {}
 }
+function renderLibrary() {
+  const q = ($("libSearch").value || "").trim().toLowerCase();
+  const list = state.library.filter(it => {
+    if (state.libFilter !== "all" && it.kind !== state.libFilter) return false;
+    if (q && !(it.title.toLowerCase().includes(q) || it.author.toLowerCase().includes(q))) return false;
+    return true;
+  });
+  if (!list.length) {
+    $("libGrid").innerHTML = `<div class="card empty"><b>本地素材库还是空的</b>下载完成的作品会自动归档到这里，支持软件内播放和一键定位文件。</div>`;
+    return;
+  }
+  $("libGrid").innerHTML = `<div class="media-grid">` + list.map((it, idx) => {
+    const tag = it.kind === "video" ? "视频" : it.kind === "mp_album" ? `贴图 · ${it.image_count}P` : `配图 · ${it.image_count}P`;
+    return `<div class="media-card">
+      <div class="thumb-box" onclick="openViewer(${idx})">
+        ${it.cover_rel ? `<img src="/files/${encodeURI(it.cover_rel)}" loading="lazy">` : `<div class="thumb-placeholder">点击预览</div>`}
+        <span class="thumb-tag">${tag}</span>
+        ${it.duration ? `<span class="thumb-dur">${fmtDur(it.duration)}</span>` : ""}
+      </div>
+      <div class="media-body">
+        <div class="media-title" title="${esc(it.title)}">${esc(it.title)}</div>
+        <div class="media-meta">
+          <span>${esc(it.author)} · ${fmtBytes(it.total_bytes)}</span>
+          <button class="btn btn-secondary btn-sm" onclick="revealPath(${JSON.stringify(it.directory)})">定位</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("") + `</div>`;
+  window._libRendered = list;
+}
+document.querySelectorAll("#libTabs .tab").forEach(b => b.onclick = () => {
+  state.libFilter = b.dataset.kind;
+  document.querySelectorAll("#libTabs .tab").forEach(t => t.classList.toggle("active", t === b));
+  renderLibrary();
+});
+$("libSearch").oninput = renderLibrary;
+$("libRefreshBtn").onclick = refreshLibrary;
+$("libOpenDirBtn").onclick = () => api("/api/fs/reveal", {});
 
-$("save-cookie").addEventListener("click", async () => {
-  $("save-cookie").disabled = true;
+window.openViewer = idx => {
+  const it = (window._libRendered || [])[idx];
+  if (!it) return;
+  $("viewerTitle").textContent = it.title;
+  $("viewerSub").textContent = `${it.author} · ${fmtBytes(it.total_bytes)}`;
+  $("viewerRevealBtn").onclick = () => revealPath(it.directory);
+  if (it.video_rel) {
+    $("viewerBody").innerHTML = `<video class="player" controls autoplay playsinline src="/files/${encodeURI(it.video_rel)}"></video>`;
+  } else if (it.images_rel?.length) {
+    $("viewerBody").innerHTML = `<div class="gallery-modal-imgs">` +
+      it.images_rel.map(r => `<a href="/files/${encodeURI(r)}" target="_blank"><img src="/files/${encodeURI(r)}" loading="lazy"></a>`).join("") +
+      `</div>`;
+  } else {
+    $("viewerBody").innerHTML = `<div class="empty">没有可预览的媒体文件</div>`;
+  }
+  $("viewerModal").classList.add("open");
+};
+$("viewerCloseBtn").onclick = () => { $("viewerBody").innerHTML = ""; $("viewerModal").classList.remove("open"); };
+
+/* 6. Settings */
+function fillSettings() {
+  $("setYbPill").textContent = state.yuanbao.configured ? "已登录" : "未登录";
+  $("setYbPill").className = "pill " + (state.yuanbao.configured ? "ok" : "warn");
+  $("setMpPill").textContent = state.mp.configured ? (state.mp.nickname || "已登录") : "未登录";
+  $("setMpPill").className = "pill " + (state.mp.configured ? "ok" : "warn");
+  $("cfgDir").value = state.config.download_dir || "";
+  $("cfgQuality").value = state.config.quality || "h264";
+  $("cfgConcurrency").value = String(state.config.concurrency || 2);
+  $("cfgMinImg").value = String(state.config.min_image_bytes ?? 4096);
+  $("cfgProxyPort").value = String(state.config.proxy_port || 8899);
+}
+$("setYbQrBtn").onclick = () => openQrModal("yuanbao");
+$("setYbClearBtn").onclick = async () => { await api("/api/auth/yuanbao/clear", {}); toast("已清除元宝登录态", "ok"); refreshState(); };
+$("saveManualCookieBtn").onclick = async () => {
   try {
-    const status = await api("/api/cookie", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({cookie: $("cookie").value})
+    await api("/api/auth/yuanbao/cookie", {cookie: $("manualCookieInput").value, remember: true});
+    $("manualCookieInput").value = "";
+    toast("Cookie 已保存", "ok");
+    refreshState();
+  } catch (e) { toast(e.message, "err"); }
+};
+$("setMpQrBtn").onclick = () => openQrModal("mp");
+$("setMpClearBtn").onclick = async () => { await api("/api/auth/mp/clear", {}); toast("已退出公众号后台登录", "ok"); refreshState(); };
+$("pickDirBtn").onclick = async () => {
+  const d = await api("/api/fs/pick-dir", {});
+  if (d.ok && d.dir) { toast("已更新保存目录", "ok"); refreshState(); }
+};
+$("revealCfgDirBtn").onclick = () => api("/api/fs/reveal", {path: $("cfgDir").value});
+$("saveCfgBtn").onclick = async () => {
+  try {
+    await api("/api/config", {
+      download_dir: $("cfgDir").value.trim(),
+      quality: $("cfgQuality").value,
+      concurrency: Number($("cfgConcurrency").value),
+      min_image_bytes: Number($("cfgMinImg").value),
+      proxy_port: Number($("cfgProxyPort").value),
     });
-    $("cookie").value = "";
-    renderStatus(status);
-  } catch (err) {
-    $("cookie-msg").textContent = err.message;
-  } finally {
-    $("save-cookie").disabled = false;
-  }
-});
-
-$("clear-cookie").addEventListener("click", async () => {
-  try {
-    renderStatus(await api("/api/cookie", {method: "DELETE"}));
-    beginQr(true);
-  } catch (err) {
-    $("cookie-msg").textContent = err.message;
-  }
-});
-
-const post = (path, text, index) => api(path, {
-  method:"POST", headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({text,index,apiKey:authorMode?$("key").value.trim():undefined,quality:$("quality").value})
-});
-let authorMode=false, metadata=new Map();
-let busy = false, stop = false, rows = [];
-function lock(value) {
-  busy = value;
-  for (const id of ["single","author","key","link","quality","preview","download","scan","import","all","kind"])
-    $(id).disabled = value;
-  for (const row of rows) row.check.disabled = value;
-  for(const b of $("sources").children) b.disabled=value || b.dataset.done==="yes";
-  sync();
-}
-const kinds={ARTICLE:"文章",IMAGE:"贴图",VIDEO:"视频号"};
-function sync(){
-  const n=rows.filter(r=>r.check.checked).length;
-  $("counts").textContent="已选 "+n+" / "+rows.length;
-  $("all").checked=n>0 && n===rows.length;
-  $("all").indeterminate=n>0 && n<rows.length;
-  $("download").disabled=busy || ((authorMode || rows.length>0) && !n);
-  $("download").textContent=n?"采集所选 ("+n+")":"开始采集";
-  $("preview").disabled=busy || (authorMode && n!==1);
-}
-function clearList(){
-  metadata.clear();showList([]);$("publisher").textContent="";
-  $("sources").replaceChildren();$("summary").textContent="";
-  renderCard(null,{text:authorMode?"查找作者后，按分类加载作品，勾选后采集。":"粘贴分享链接即可预览或采集。"});
-}
-function setMode(value){
-  authorMode=value;
-  $("authorTools").hidden=!value;
-  $("directTools").hidden=value;
-  $("single").setAttribute("aria-pressed",String(!value));
-  $("author").setAttribute("aria-pressed",String(value));
-  for (const option of $("kind").options) {
-    option.hidden=value?option.value==="公众号":["文章","贴图"].includes(option.value);
-  }
-  $("prompt").textContent=value?"粘贴一条视频号作品或公众号文章的分享链接":"粘贴作品分享链接，支持多条";
-  clearList();
-}
-$("single").onclick=()=>setMode(false);
-$("author").onclick=()=>setMode(true);
-function group(url) {
-  if(metadata.has(url)) return kinds[metadata.get(url).kind];
-  return url.startsWith("https://mp.weixin.qq.com/") ? "公众号" : "视频号";
-}
-function showList(urls,append=false) {
-  if(!append){
-  $("queue").replaceChildren();
-  $("selection").hidden = !urls.length;
-  $("all").checked = true;
-  $("kind").value = "";
-  rows=[]; }
-  $("selection").hidden = !(rows.length || urls.length);
-  rows = rows.concat(urls.map((url,i)=>{
-    const label=document.createElement("label"), check=document.createElement("input");
-    check.type="checkbox"; check.checked=true;
-    const title=document.createElement("span"), state=document.createElement("small");
-    const item=metadata.get(url);
-    check.checked=!authorMode || !$("kind").value || group(url)===$("kind").value;
-    check.onchange=sync;
-    title.textContent=group(url)+" · "+(item?item.title:url);
-    title.title=item?item.account+" · "+item.title:url;
-    state.textContent="待采集";
-    label.append(check,title,state);
-    $("queue").append(label);
-    return {url,check,state,title};
-  }));
-  sync();
-}
-$("kind").onchange=()=>{
-  rows.forEach(r=>r.check.checked=!$("kind").value || group(r.url)===$("kind").value);
-  sync();
+    toast("设置已保存", "ok");
+    refreshState();
+  } catch (e) { toast(e.message, "err"); }
 };
-$("all").onchange=()=>{rows.forEach(r=>r.check.checked=$("all").checked);sync()};
-$("link").oninput=clearList;
-$("import").onchange=async e=>{
-  const file=e.target.files[0];
-  if(!file) return;
-  e.target.value="";
-  if(file.size>850000) { $("summary").textContent="清单过大，请分成小于 850 KB 的文件"; return; }
-  $("link").value=await file.text();
-  $("link").oninput();
-  await run("preview");
-};
-async function poll(id,row) {
-  for (;;) {
-    const job=await api("/api/job?id="+encodeURIComponent(id));
-    if(row) row.state.textContent=job.message;
-    if(job.status==="error") throw new Error(job.message);
-    const extra={text:job.message,files:job.result?.files,warnings:job.result?.warnings,
-      done:job.bytes_done,total:job.bytes_total};
-    renderCard(job.meta,extra);
-    if(job.status==="done") return {meta:job.meta,extra};
-    await new Promise(resolve=>setTimeout(resolve,500));
-  }
-}
-async function run(mode,index) {
-  if(busy) return;
-  lock(true); stop=false;
-  const info=$("summary"), text=$("link").value.trim();
-  try {
-    if(!text) throw new Error("请先粘贴链接");
-    if(mode==="scan" || mode==="more") {
-      if(!$("key").value.trim()) throw new Error("作者查询需要 JustOneAPI 密钥。元宝登录仅用于视频下载。");
-      info.textContent=mode==="scan"?"正在从作品识别作者及关联账号…":"正在加载作品…";
-      const data=await post(mode==="scan"?"/api/discover":"/api/more",text,index);
-      if(mode==="scan") {metadata.clear();renderCard(null,{text:"选择一条预览，或勾选多条采集。"});}
-      for(const item of data.rows) metadata.set(item.url,item);
-      showList(data.rows.map(item=>item.url),mode==="more");
-      $("publisher").textContent=data.author+" · 已加载 "+rows.length+" 条";
-      $("sources").replaceChildren();
-      data.sources.forEach((source,i)=>{
-        const b=document.createElement("button");b.className="ghost";
-        b.textContent=source.name+" · "+kinds[source.kind]+(source.done?" 已到底":" 加载一页");
-        b.dataset.done=source.done?"yes":"no";
-        b.onclick=()=>run("more",i);
-        $("sources").append(b);
-      });
-      info.textContent=data.rows.length?"本页新增 "+data.rows.length+" 条，可继续加载或勾选采集。":"本页没有新的可采集作品。";
-      return;
-    }
-    if(!rows.length) {
-      const urls=(await post("/api/links",text)).links;
-      if(urls.length>1) showList(urls);
-      if(mode==="preview" && rows.length) {
-        info.textContent="已去重，共 "+rows.length+" 条。勾选一条可查看详情。"; return;
-      }
-      if(!urls.length && /mp\.weixin\.qq\.com|channels\.weixin\.qq\.com/.test(text))
-        throw new Error("请从微信复制作品分享链接");
-      if(urls.length===1) showList(urls);
-    }
-    if(!rows.length && /^(?:\[|\{)/.test(text)) throw new Error("清单里没有识别到作品链接");
-    const selected=rows.length ? rows.filter(r=>r.check.checked) : [{url:text}];
-    if(!selected.length) throw new Error("请勾选要采集的作品");
-    if(mode==="preview") {
-      if(selected.length>1) throw new Error("请勾选一条查看详情，或直接批量采集");
-      info.textContent="正在读取…";
-      const meta=await post("/api/preview",selected[0].url);
-      renderCard(meta,{text:meta.notice || (meta.has_video?"可下载视频":"已识别 "+meta.image_count+" 张图片")});
-      info.textContent=""; return;
-    }
-    lock(true);
-    $("stop").hidden=selected.length<2;
-    let ok=0, failed=0, partial=0;
-    for(const row of selected) {
-      if(stop) break;
-      info.textContent="正在采集 "+(ok+failed+1)+" / "+selected.length;
-      if(row.state) row.state.textContent="正在解析";
-      try {
-        const {id}=await post("/api/download",row.url);
-        const {meta,extra}=await poll(id,row);
-        if(row.state) {
-          row.title.textContent=group(row.url)+" · "+(meta?.title || row.url);
-          const view=document.createElement("button");
-          view.className="ghost";
-          view.textContent=extra.warnings?.length?"查看警告":"查看结果";
-          view.onclick=e=>{e.preventDefault();renderCard(meta,extra)};
-          row.state.replaceChildren(view);
-        }
-        if(extra.warnings?.length) partial++;
-        row.check && (row.check.checked=false);
-        ok++;
-      } catch(err) {
-        failed++;
-        if(row.state) row.state.textContent=err.message;
-        renderCard(null,{text:err.message,error:true});
-      }
-    }
-    info.textContent="已保存 "+ok+" 条（含警告 "+partial+" 条） · 失败 "+failed+" 条 · 未执行 "+(selected.length-ok-failed)+" 条";
-  } catch(err) {info.textContent=err.message}
-  finally {lock(false); $("stop").hidden=true}
-}
-$("preview").onclick=()=>run("preview");
-$("scan").onclick=()=>run("scan");
-$("download").onclick=()=>run("download");
-$("stop").onclick=()=>{stop=true;$("summary").textContent="当前作品完成后停止"};
-setMode(false);
-refreshStatus();
+
+/* Background polling */
+refreshState();
+setInterval(() => {
+  refreshState();
+  if (state.view === "capture" && state.proxy.running) refreshCapture();
+  if (state.view === "tasks") refreshTasks();
+}, 2000);
 </script>
 </body>
 </html>

@@ -25,10 +25,10 @@ internal sealed class MainForm : Form
 
     internal MainForm()
     {
-        Text = "微拾";
-        Width = 1100;
-        Height = 760;
-        MinimumSize = new Size(880, 640);
+        Text = "微拾 · 微信媒体采集工作台";
+        Width = 1240;
+        Height = 820;
+        MinimumSize = new Size(960, 640);
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(_web);
         var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
