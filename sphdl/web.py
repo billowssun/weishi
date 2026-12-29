@@ -60,7 +60,10 @@ class App:
         self.qr = QrLogin(self._save_yuanbao_qr)
         self.mp_qr = MpQrLogin(self._save_mp_qr)
         self.tasks = TaskManager(self.get_config, self.current_cookie)
-        self.clipboard = ClipboardCollector(on_auto_enqueue=self._auto_enqueue_clipboard)
+        self.clipboard = ClipboardCollector(
+            on_auto_enqueue=self._auto_enqueue_clipboard,
+            get_cookie=self.current_cookie,
+        )
 
     def _auto_enqueue_clipboard(self, items: list[dict]) -> None:
         quality = self.get_config().get("quality", "h264")
@@ -324,10 +327,17 @@ def make_handler(app: App):
                     if not urls:
                         raise SphError("请先勾选要下载的链接")
                     quality = str(body.get("quality") or app.get_config().get("quality", "h264"))
-                    items = [
-                        {"task_type": "mp_article" if article(u) else "link", "url": u, "quality": quality}
-                        for u in urls
-                    ]
+                    items = []
+                    for u in urls:
+                        meta = app.clipboard.get_item(u) or {}
+                        items.append({
+                            "task_type": "mp_article" if article(u) else "link",
+                            "url": u,
+                            "title": meta.get("title") or meta.get("snippet") or u,
+                            "author": meta.get("author") or "",
+                            "cover_url": meta.get("cover_url") or "",
+                            "quality": quality,
+                        })
                     created = app.tasks.enqueue(items)
                     app.clipboard.mark_enqueued(urls)
                     self._send_json({"ok": True, "count": len(created), "stats": app.tasks.stats()})

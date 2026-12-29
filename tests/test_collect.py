@@ -59,10 +59,30 @@ class CollectionAndV21Test(unittest.TestCase):
 
     def test_clipboard_collector_dedup_and_auto_enqueue(self):
         queued = []
-        collector = ClipboardCollector(on_auto_enqueue=lambda items: queued.extend(items), reader=lambda: "")
+        def fake_enrich(url, kind, get_cookie):
+            return {
+                "title": "实测视频标题" if kind == "sph" else "实测文章标题",
+                "author": "测试作者",
+                "cover_url": PIC,
+                "media_type": "sph_video" if kind == "sph" else "mp_album",
+                "image_count": 0 if kind == "sph" else 6,
+                "duration": 62 if kind == "sph" else 0,
+                "interactions": {"like": 88} if kind == "sph" else {},
+            }
+        collector = ClipboardCollector(
+            on_auto_enqueue=lambda items: queued.extend(items),
+            reader=lambda: "",
+            enricher=fake_enrich,
+        )
         added1 = collector.ingest_text(f"看看这条视频 {V} 还有这篇 {A}")
         self.assertEqual(len(added1), 2)
         self.assertEqual(queued, [])
+        collector._enrich_q.join()
+        enriched = collector.get_item(V)
+        self.assertEqual(enriched["meta_status"], "ready")
+        self.assertEqual(enriched["title"], "实测视频标题")
+        self.assertEqual(enriched["author"], "测试作者")
+        self.assertEqual(enriched["duration"], 62)
 
         # 重复链接自动去重
         added_dup = collector.ingest_text(f"{V}")

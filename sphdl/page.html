@@ -862,9 +862,22 @@ function filteredClipItems() {
   const q = ($("clipSearch").value || "").trim().toLowerCase();
   return (state.clipboard.items || []).filter(it => {
     if (state.clipFilter !== "all" && it.kind !== state.clipFilter) return false;
-    if (q && !(it.url.toLowerCase().includes(q) || (it.snippet || "").toLowerCase().includes(q))) return false;
+    if (q) {
+      const hay = `${it.title || ""} ${it.author || ""} ${it.snippet || ""} ${it.url || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     return true;
   });
+}
+
+function fmtInteractions(inter) {
+  if (!inter || typeof inter !== "object") return "";
+  const parts = [];
+  if (inter.like) parts.push(`赞 ${inter.like}`);
+  if (inter.fav) parts.push(`收藏 ${inter.fav}`);
+  if (inter.forward) parts.push(`转发 ${inter.forward}`);
+  if (inter.comment) parts.push(`评论 ${inter.comment}`);
+  return parts.join(" · ");
 }
 
 function renderClipList() {
@@ -879,16 +892,43 @@ function renderClipList() {
   }
   $("clipList").innerHTML = list.map(it => {
     const on = state.clipSelected.has(it.url);
-    const kindPill = it.kind === "mp" ? '<span class="pill album">公众号</span>' : '<span class="pill ok">视频号</span>';
-    const statusPill = it.enqueued ? '<span class="pill ok">已入队</span>' : '<span class="pill">待下载</span>';
-    return `<div class="article-row">
-      <input type="checkbox" ${on ? "checked" : ""} onchange="toggleClipItem(${JSON.stringify(it.url)}, this.checked)" style="width:17px;height:17px;accent-color:var(--accent)">
-      <div class="article-info">
-        <div class="article-title">${esc(it.snippet || it.url)}</div>
-        <div class="article-sub">${kindPill} ${statusPill} <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.url)}</span></div>
+    const mt = it.media_type || "";
+    const kindPill = mt === "mp_album" ? '<span class="pill album">公众号贴图</span>'
+      : it.kind === "mp" ? '<span class="pill">公众号配图</span>'
+      : mt === "sph_images" ? '<span class="pill ok">视频号图文</span>'
+      : '<span class="pill ok">视频号视频</span>';
+    const metaPill = it.meta_status === "loading" ? '<span class="pill warn">解析信息中…</span>'
+      : it.enqueued ? '<span class="pill ok">已入队</span>'
+      : '<span class="pill">待下载</span>';
+    const title = it.title || it.snippet || it.url;
+    const stats = it.kind === "mp"
+      ? (it.image_count ? `共 ${it.image_count} 张原图` : "")
+      : [it.duration ? `时长 ${fmtDur(it.duration)}` : "", it.image_count ? `${it.image_count} 张图` : "", fmtInteractions(it.interactions)].filter(Boolean).join(" · ");
+    const thumbOverlay = it.duration ? fmtDur(it.duration) : (it.image_count ? `${it.image_count}P` : "");
+    return `<div class="article-row" style="align-items:flex-start;padding:13px 16px">
+      <input type="checkbox" ${on ? "checked" : ""} onchange="toggleClipItem(${JSON.stringify(it.url)}, this.checked)" style="margin-top:18px;width:17px;height:17px;accent-color:var(--accent)">
+      <div style="position:relative;width:104px;height:68px;border-radius:8px;overflow:hidden;background:#1f2937;flex-shrink:0">
+        ${it.cover_url
+          ? `<img src="${imgProxy(it.cover_url)}" style="width:100%;height:100%;object-fit:cover;display:block" loading="lazy">`
+          : `<div style="width:100%;height:100%;display:grid;place-items:center;color:#9ca3af;font-size:11px">${it.meta_status === "loading" ? "加载封面…" : "无封面"}</div>`}
+        ${thumbOverlay ? `<span style="position:absolute;right:4px;bottom:4px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.72);color:#fff;font-size:10.5px">${thumbOverlay}</span>` : ""}
       </div>
-      <div class="row">
-        <button class="btn btn-secondary btn-sm" onclick="downloadClipOne(${JSON.stringify(it.url)})">下载</button>
+      <div class="article-info">
+        <div class="row" style="gap:6px;margin-bottom:4px">
+          ${kindPill}
+          ${it.author ? `<b style="font-size:12.5px;color:#374151">${esc(it.author)}</b>` : ""}
+          ${metaPill}
+          ${it.create_time ? `<span style="font-size:11.5px;color:var(--muted)">${esc(it.create_time)}</span>` : ""}
+        </div>
+        <div style="font-weight:600;font-size:13.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden" title="${esc(title)}">${esc(title)}</div>
+        <div class="article-sub" style="margin-top:4px">
+          ${stats ? `<span style="color:#374151">${esc(stats)}</span>` : ""}
+          ${it.meta_error ? `<span style="color:var(--warn)">${esc(it.meta_error)}</span>` : ""}
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px">${esc(it.url)}</span>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn btn-primary btn-sm" onclick="downloadClipOne(${JSON.stringify(it.url)})">下载</button>
         <button class="btn btn-secondary btn-sm" onclick="removeClipOne(${JSON.stringify(it.url)})">移除</button>
       </div>
     </div>`;
@@ -1103,8 +1143,9 @@ async function refreshTasks() {
         : t.status === "failed" ? '<span class="pill err">失败</span>'
         : '<span class="pill">排队中</span>';
       return `<div class="task-row">
+        ${t.cover_url ? `<img src="${imgProxy(t.cover_url)}" style="width:68px;height:48px;border-radius:7px;object-fit:cover;background:#e5e7eb;flex-shrink:0" loading="lazy">` : ""}
         <div style="flex:1;min-width:0">
-          <div class="row" style="gap:8px">${badge} <b style="font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title)}</b></div>
+          <div class="row" style="gap:8px">${badge} ${t.author ? `<span style="font-size:12.5px;color:#4b5563;font-weight:600">${esc(t.author)}</span>` : ""} <b style="font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title)}</b></div>
           <div style="font-size:12px;color:var(--muted);margin-top:3px">
             ${t.author ? esc(t.author) + " · " : ""}
             ${t.status === "failed" ? `<span style="color:var(--danger)">${esc(t.error)}</span>` : (t.total_bytes ? `${fmtBytes(t.done_bytes)} / ${fmtBytes(t.total_bytes)}` : esc(t.stage))}
@@ -1237,9 +1278,10 @@ $("saveCfgBtn").onclick = async () => {
 refreshState();
 setInterval(() => {
   refreshState();
-  if (state.view === "capture" && state.clipboard.running) refreshClipboard();
+  const hasLoadingClip = (state.clipboard.items || []).some(i => i.meta_status === "loading");
+  if (state.view === "capture" && (state.clipboard.running || hasLoadingClip)) refreshClipboard();
   if (state.view === "tasks") refreshTasks();
-}, 1500);
+}, 1400);
 </script>
 </body>
 </html>
