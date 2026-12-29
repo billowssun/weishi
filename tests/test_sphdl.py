@@ -266,7 +266,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("微拾".encode(), body)
         self.assertIn("微信扫码登录".encode(), body)
-        self.assertIn("视频号主页捕获".encode(), body)
+        self.assertIn("剪贴板批量收集".encode(), body)
         self.assertIn("公众号整号采集".encode(), body)
         self.assertNotIn(b"cdn.jsdelivr", body)
 
@@ -290,15 +290,15 @@ class WebTests(unittest.TestCase):
         self.assertEqual(code, 400)
         self.assertIn("未识别到".encode(), body)
 
-        code, body = self.request("/api/capture/push", {
-            "items": [{"id": "c1", "author": "测试博主", "title": "测试捕获", "video_url": "https://finder.video.qq.com/a.mp4"}]
+        code, body = self.request("/api/clipboard/ingest", {
+            "text": "分享视频 https://weixin.qq.com/sph/AbcdEF12 和文章 https://mp.weixin.qq.com/s/test1"
         })
         self.assertEqual(code, 200)
-        self.assertEqual(json.loads(body)["added"], 1)
+        self.assertEqual(json.loads(body)["added"], 2)
 
-        code, body = self.request("/api/capture/status")
+        code, body = self.request("/api/clipboard/status")
         self.assertEqual(code, 200)
-        self.assertEqual(len(json.loads(body)["items"]), 1)
+        self.assertEqual(json.loads(body)["count"], 2)
 
         # 测试文件 Range 播放与路径穿越防护
         mp4_path = Path(self.app.get_config()["download_dir"]) / "甲_AbcdEF12" / "video.mp4"

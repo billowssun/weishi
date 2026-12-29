@@ -1,4 +1,4 @@
-"""微拾 2.0 本机 HTTP 服务（仅供本机桌面窗口与浏览器访问）。"""
+"""微拾 2.1 本机 HTTP 服务（纯绿色免证书版，仅供本机桌面窗口与浏览器访问）。"""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import signal
 import subprocess
 import sys
 import threading
-import time
 import urllib.parse
 import urllib.request
 from http import HTTPStatus
@@ -26,6 +25,7 @@ from sphdl.auth import (
     save_cookie,
     validate_cookie,
 )
+from sphdl.clipboard import ClipboardCollector
 from sphdl.collect import article, links, resolve_article
 from sphdl.config import load_config, save_config
 from sphdl.errors import LoginExpired, LoginRequired, SphError
@@ -39,7 +39,6 @@ from sphdl.mp_account import (
     search_mp_accounts,
 )
 from sphdl.net import USER_AGENT
-from sphdl.proxy import CaptureProxy, install_ca_cert, set_wechat_web_mode
 from sphdl.qr_login import QrLogin
 from sphdl.resolve import resolve_link
 from sphdl.tasks import TaskManager, scan_library
@@ -60,13 +59,22 @@ class App:
 
         self.qr = QrLogin(self._save_yuanbao_qr)
         self.mp_qr = MpQrLogin(self._save_mp_qr)
-
-        self._capture_lock = threading.Lock()
-        self._captured: list[dict] = []
-        self._captured_ids: set[str] = set()
-        self.proxy = CaptureProxy(app_port=port, on_capture=self.add_captured)
-
         self.tasks = TaskManager(self.get_config, self.current_cookie)
+        self.clipboard = ClipboardCollector(on_auto_enqueue=self._auto_enqueue_clipboard)
+
+    def _auto_enqueue_clipboard(self, items: list[dict]) -> None:
+        quality = self.get_config().get("quality", "h264")
+        payload = [
+            {
+                "task_type": "mp_article" if it.get("kind") == "mp" else "link",
+                "url": it["url"],
+                "title": it.get("snippet") or it["url"],
+                "quality": quality,
+            }
+            for it in items
+        ]
+        if payload:
+            self.tasks.enqueue(payload)
 
     def get_config(self) -> dict:
         with self._config_lock:
@@ -103,59 +111,9 @@ class App:
         lacking = missing_fields(cookie)
         return {"configured": not lacking, "missing": lacking}
 
-    def add_captured(self, items: list[dict]) -> int:
-        added = 0
-        now = int(time.time())
-        with self._capture_lock:
-            for item in items:
-                if not isinstance(item, dict):
-                    continue
-                vid = str(item.get("id") or "").strip()
-                vurl = str(item.get("video_url") or "").strip()
-                if not vurl:
-                    continue
-                key = vid or vurl
-                if key in self._captured_ids:
-                    continue
-                self._captured_ids.add(key)
-                entry = {
-                    "id": key,
-                    "author": str(item.get("author") or "未命名作者").strip(),
-                    "username": str(item.get("username") or "").strip(),
-                    "avatar": str(item.get("avatar") or "").strip(),
-                    "title": str(item.get("title") or "无标题视频").strip(),
-                    "cover_url": str(item.get("cover_url") or "").strip(),
-                    "video_url": vurl,
-                    "decode_key": str(item.get("decode_key") or "").strip(),
-                    "duration": int(item.get("duration") or 0),
-                    "file_size": int(item.get("file_size") or 0),
-                    "like_count": int(item.get("like_count") or 0),
-                    "comment_count": int(item.get("comment_count") or 0),
-                    "forward_count": int(item.get("forward_count") or 0),
-                    "fav_count": int(item.get("fav_count") or 0),
-                    "captured_at": now,
-                }
-                self._captured.insert(0, entry)
-                added += 1
-            if len(self._captured) > 500:
-                removed = self._captured[500:]
-                self._captured = self._captured[:500]
-                for r in removed:
-                    self._captured_ids.discard(r["id"])
-        return added
-
-    def list_captured(self) -> list[dict]:
-        with self._capture_lock:
-            return list(self._captured)
-
-    def clear_captured(self) -> None:
-        with self._capture_lock:
-            self._captured.clear()
-            self._captured_ids.clear()
-
     def shutdown(self) -> None:
         try:
-            self.proxy.stop()
+            self.clipboard.stop()
         except Exception:
             pass
         try:
@@ -212,16 +170,6 @@ def make_handler(app: App):
         def log_message(self, format, *args):
             return
 
-        def do_OPTIONS(self):
-            if self.path == "/api/capture/push":
-                self.send_response(HTTPStatus.NO_CONTENT)
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
-                self.send_header("Access-Control-Allow-Headers", "Content-Type")
-                self.end_headers()
-                return
-            self.send_error(HTTPStatus.NOT_FOUND)
-
         def do_GET(self):
             parsed = urllib.parse.urlsplit(self.path)
             path = parsed.path
@@ -229,13 +177,17 @@ def make_handler(app: App):
                 self._send_bytes(PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
                 return
             if path == "/api/state":
+                clip = app.clipboard.status()
                 self._send_json({
                     "version": __version__,
                     "config": app.get_config(),
                     "yuanbao": app.yuanbao_status(),
                     "mp": mp_auth_status(),
-                    "proxy": app.proxy.status(),
-                    "capture_count": len(app.list_captured()),
+                    "clipboard": {
+                        "running": clip["running"],
+                        "auto_download": clip["auto_download"],
+                        "count": clip["count"],
+                    },
                     "task_stats": app.tasks.stats(),
                 })
                 return
@@ -245,11 +197,8 @@ def make_handler(app: App):
             if path == "/api/auth/mp/qr/status":
                 self._send_json({"qr": app.mp_qr.snapshot(), "auth": mp_auth_status()})
                 return
-            if path == "/api/capture/status":
-                self._send_json({
-                    "proxy": app.proxy.status(),
-                    "items": app.list_captured(),
-                })
+            if path == "/api/clipboard/status":
+                self._send_json(app.clipboard.status())
                 return
             if path == "/api/tasks":
                 self._send_json({
@@ -274,9 +223,6 @@ def make_handler(app: App):
 
         def do_POST(self):
             path = urllib.parse.urlsplit(self.path).path
-            if path == "/api/capture/push":
-                self._handle_capture_push()
-                return
             if not self._same_origin():
                 self._send_json({"ok": False, "error": "只接受本机页面发出的请求"}, HTTPStatus.FORBIDDEN)
                 return
@@ -353,28 +299,38 @@ def make_handler(app: App):
                     count = int(body.get("count") or 10)
                     res = fetch_mp_articles(biz, begin=begin, count=count)
                     self._send_json({"ok": True, **res})
-                # 视频号主页捕获代理
-                elif path == "/api/capture/cert/install":
-                    ok, msg = install_ca_cert()
-                    self._send_json({"ok": ok, "message": msg, "proxy": app.proxy.status()})
-                elif path == "/api/capture/wechat-mode":
-                    enable = bool(body.get("enable", True))
-                    ok, msg = set_wechat_web_mode(enable)
-                    self._send_json({"ok": ok, "message": msg, "proxy": app.proxy.status()})
-                elif path == "/api/capture/auto-scroll":
-                    app.proxy.auto_scroll = bool(body.get("enabled", True))
-                    self._send_json({"ok": True, "proxy": app.proxy.status()})
-                elif path == "/api/capture/start":
-                    port = int(body.get("port") or app.get_config().get("proxy_port", 8899))
-                    enable_sys = bool(body.get("system_proxy", True))
-                    st = app.proxy.start(port=port, enable_system_proxy=enable_sys)
-                    self._send_json({"ok": True, "proxy": st})
-                elif path == "/api/capture/stop":
-                    st = app.proxy.stop()
-                    self._send_json({"ok": True, "proxy": st})
-                elif path == "/api/capture/clear":
-                    app.clear_captured()
-                    self._send_json({"ok": True})
+                # 剪贴板批量收集器
+                elif path == "/api/clipboard/start":
+                    auto_dl = body.get("auto_download")
+                    st = app.clipboard.start(auto_download=auto_dl if auto_dl is not None else None)
+                    self._send_json({"ok": True, **st})
+                elif path == "/api/clipboard/stop":
+                    st = app.clipboard.stop()
+                    self._send_json({"ok": True, **st})
+                elif path == "/api/clipboard/auto":
+                    st = app.clipboard.set_auto_download(bool(body.get("enabled", False)))
+                    self._send_json({"ok": True, **st})
+                elif path == "/api/clipboard/ingest":
+                    added = app.clipboard.ingest_text(str(body.get("text") or ""))
+                    self._send_json({"ok": True, "added": len(added), **app.clipboard.status()})
+                elif path == "/api/clipboard/remove":
+                    st = app.clipboard.remove(str(body.get("url") or ""))
+                    self._send_json({"ok": True, **st})
+                elif path == "/api/clipboard/clear":
+                    st = app.clipboard.clear()
+                    self._send_json({"ok": True, **st})
+                elif path == "/api/clipboard/download":
+                    urls = [str(u).strip() for u in (body.get("urls") or []) if str(u).strip()]
+                    if not urls:
+                        raise SphError("请先勾选要下载的链接")
+                    quality = str(body.get("quality") or app.get_config().get("quality", "h264"))
+                    items = [
+                        {"task_type": "mp_article" if article(u) else "link", "url": u, "quality": quality}
+                        for u in urls
+                    ]
+                    created = app.tasks.enqueue(items)
+                    app.clipboard.mark_enqueued(urls)
+                    self._send_json({"ok": True, "count": len(created), "stats": app.tasks.stats()})
                 else:
                     self.send_error(HTTPStatus.NOT_FOUND)
             except (LoginRequired, LoginExpired) as exc:
@@ -383,23 +339,6 @@ def make_handler(app: App):
                 self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc) or "服务处理失败"}, HTTPStatus.INTERNAL_SERVER_ERROR)
-
-        def _handle_capture_push(self):
-            try:
-                body = self._read_json()
-                items = body.get("items") or []
-                added = app.add_captured(items)
-                payload = json.dumps({"ok": True, "added": added}).encode("utf-8")
-                self.send_response(HTTPStatus.OK)
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.send_header("Content-Type", "application/json; charset=utf-8")
-                self.send_header("Content-Length", str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
-            except Exception:
-                self.send_response(HTTPStatus.BAD_REQUEST)
-                self.send_header("Access-Control-Allow-Origin", "*")
-                self.end_headers()
 
         def _handle_preview(self, body: dict):
             text = str(body.get("text") or "")
@@ -470,7 +409,6 @@ def make_handler(app: App):
                 page = fetch_mp_articles(biz, begin=0, count=10)
                 self._send_json({"ok": True, "mode": "account", "account": info, "page": page})
                 return
-            # 否则按名称搜索公众号
             candidates = search_mp_accounts(raw, count=8)
             if not candidates:
                 raise SphError("未搜索到匹配的公众号，请换个关键词或直接粘贴一篇该公众号的文章链接")
@@ -584,7 +522,6 @@ def make_handler(app: App):
 
 def serve(app: App, port: int = 8765, host: str = "127.0.0.1") -> None:
     app.port = port
-    app.proxy.app_port = port
     atexit.register(app.shutdown)
 
     def _on_sig(signum, frame):

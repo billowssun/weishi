@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import queue
 import threading
 import time
@@ -11,15 +10,12 @@ import uuid
 from pathlib import Path
 
 from sphdl.collect import article, resolve_article
-from sphdl.download import MEDIA_HEADERS, sanitize_filename, save_media
-from sphdl.errors import DownloadError
-from sphdl.isaac64 import decrypt_file_inplace
-from sphdl.net import download_stream
-from sphdl.resolve import Resolved, resolve_link
+from sphdl.download import save_media
+from sphdl.resolve import resolve_link
 
 
 class TaskManager:
-    """并发后台下载队列，支持进度追踪、加密视频解密、失败重试。"""
+    """并发后台下载队列，支持进度追踪、失败重试。"""
 
     def __init__(self, get_config, get_yuanbao_cookie):
         self.get_config = get_config
@@ -49,7 +45,7 @@ class TaskManager:
                 title = str(raw.get("title") or raw.get("url") or "未命名任务").strip()[:120]
                 task = {
                     "id": tid,
-                    "task_type": kind,  # "link" | "captured_video" | "mp_article"
+                    "task_type": kind,  # "link" | "mp_article"
                     "title": title,
                     "author": str(raw.get("author") or "").strip(),
                     "cover_url": str(raw.get("cover_url") or "").strip(),
@@ -156,33 +152,30 @@ class TaskManager:
             pct = int(done * 100 / total) if total > 0 else 0
             self._update(tid, stage=f"下载{label}", done_bytes=done, total_bytes=total, progress=min(99, pct))
 
-        if task_type == "captured_video":
-            result = self._download_captured_video(tid, payload, dest_root, on_progress)
+        url = str(payload.get("url") or "").strip()
+        if task_type == "mp_article" or article(url):
+            self._update(tid, stage="解析公众号文章")
+            resolved = resolve_article(url)
+            selected = payload.get("selected_images")
+            if isinstance(selected, list) and selected:
+                allowed = set(selected)
+                filtered = [img for img in resolved.images if img in allowed]
+                if filtered:
+                    resolved.images = filtered
+            if payload.get("author") and not resolved.author:
+                resolved.author = str(payload["author"])
         else:
-            url = str(payload.get("url") or "").strip()
-            if task_type == "mp_article" or article(url):
-                self._update(tid, stage="解析公众号文章")
-                resolved = resolve_article(url)
-                selected = payload.get("selected_images")
-                if isinstance(selected, list) and selected:
-                    allowed = set(selected)
-                    filtered = [img for img in resolved.images if img in allowed]
-                    if filtered:
-                        resolved.images = filtered
-                if payload.get("author") and not resolved.author:
-                    resolved.author = str(payload["author"])
-            else:
-                self._update(tid, stage="解析视频号链接")
-                resolved = resolve_link(url, cookie=self.get_yuanbao_cookie(), quality=quality)
+            self._update(tid, stage="解析视频号链接")
+            resolved = resolve_link(url, cookie=self.get_yuanbao_cookie(), quality=quality)
 
-            self._update(
-                tid,
-                title=resolved.title or resolved.short_id,
-                author=resolved.author or "",
-                cover_url=resolved.cover_url or "",
-                stage="开始下载",
-            )
-            result = save_media(resolved, dest_root, on_progress=on_progress, min_image_bytes=min_img)
+        self._update(
+            tid,
+            title=resolved.title or resolved.short_id,
+            author=resolved.author or "",
+            cover_url=resolved.cover_url or "",
+            stage="开始下载",
+        )
+        result = save_media(resolved, dest_root, on_progress=on_progress, min_image_bytes=min_img)
 
         self._update(
             tid,
@@ -194,84 +187,6 @@ class TaskManager:
             warnings=result.get("warnings") or [],
             finished_at=int(time.time()),
         )
-
-    def _download_captured_video(self, tid: str, payload: dict, dest_root: Path, on_progress) -> dict:
-        video_url = str(payload.get("video_url") or "").strip()
-        if not video_url:
-            raise DownloadError("缺少视频下载地址")
-        author = sanitize_filename(str(payload.get("author") or "视频号作者"), "视频号作者")
-        title = str(payload.get("title") or payload.get("id") or "视频号作品").strip()
-        vid = sanitize_filename(str(payload.get("id") or uuid.uuid4().hex[:10]), "video")[:24]
-        decode_key = str(payload.get("decode_key") or "").strip()
-        cover_url = str(payload.get("cover_url") or "").strip()
-
-        author_dir = dest_root / author
-        author_dir.mkdir(parents=True, exist_ok=True)
-        folder_base = sanitize_filename(f"{title[:40]}_{vid}", vid)
-        folder = author_dir / folder_base
-        idx = 2
-        while folder.exists():
-            folder = author_dir / f"{folder_base}-{idx}"
-            idx += 1
-        folder.mkdir(parents=True, exist_ok=True)
-
-        files: list[dict] = []
-        warnings: list[str] = []
-
-        self._update(tid, stage="下载视频")
-        part = folder / "video.mp4.part"
-        download_stream(video_url, part, MEDIA_HEADERS, on_progress=lambda d, t: on_progress("视频", d, t))
-        if decode_key:
-            self._update(tid, stage="解密视频")
-            valid = decrypt_file_inplace(part, decode_key)
-            if not valid:
-                warnings.append("视频解密校验未命中 MP4 头，文件已保留")
-        dest_mp4 = folder / "video.mp4"
-        os.replace(part, dest_mp4)
-        files.append({
-            "kind": "video",
-            "name": dest_mp4.name,
-            "rel": dest_mp4.relative_to(dest_root).as_posix(),
-            "bytes": dest_mp4.stat().st_size,
-        })
-
-        if cover_url:
-            try:
-                cpart = folder / "cover.jpg.part"
-                download_stream(cover_url, cpart, MEDIA_HEADERS)
-                cdest = folder / "cover.jpg"
-                os.replace(cpart, cdest)
-                files.append({
-                    "kind": "cover",
-                    "name": cdest.name,
-                    "rel": cdest.relative_to(dest_root).as_posix(),
-                    "bytes": cdest.stat().st_size,
-                })
-            except Exception as exc:
-                warnings.append(f"封面下载失败：{exc}")
-
-        meta = {
-            "short_id": vid,
-            "share_url": "",
-            "author": str(payload.get("author") or ""),
-            "title": title,
-            "cover_url": cover_url,
-            "has_video": True,
-            "video_codec": "captured",
-            "image_count": 0,
-            "duration": payload.get("duration") or 0,
-            "interactions": {
-                "likes": payload.get("like_count") or 0,
-                "comments": payload.get("comment_count") or 0,
-                "forwards": payload.get("forward_count") or 0,
-                "favorites": payload.get("fav_count") or 0,
-            },
-            "source": "capture",
-            "files": [f["name"] for f in files],
-            "warnings": warnings,
-        }
-        (folder / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return {"directory": str(folder), "files": files, "warnings": warnings, "meta": meta}
 
 
 def scan_library(dest_root: Path, limit: int = 300) -> list[dict]:

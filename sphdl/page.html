@@ -184,10 +184,10 @@ video.player{width:100%;max-height:60vh;border-radius:12px;background:#000;displ
         <span>快捷采集</span>
       </button>
       <button class="nav-item" data-view="capture">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
-        <span>视频号主页捕获</span>
-        <span class="pulse-dot" id="proxyDot" style="display:none"></span>
-        <span class="nav-badge" id="captureBadge" style="display:none">0</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/><path d="M9 12h6M9 16h4"/></svg>
+        <span>剪贴板批量收集</span>
+        <span class="pulse-dot" id="clipDot" style="display:none"></span>
+        <span class="nav-badge" id="clipBadge" style="display:none">0</span>
       </button>
       <button class="nav-item" data-view="mp">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -256,55 +256,54 @@ video.player{width:100%;max-height:60vh;border-radius:12px;background:#000;displ
       <div id="quickResults"></div>
     </section>
 
-    <!-- 2. 视频号主页捕获 -->
+    <!-- 2. 剪贴板批量收集 -->
     <section class="view" id="view-capture">
       <div class="page-head">
         <div>
-          <h1>视频号主页捕获</h1>
-          <p>支持微信 4.2+ 网页兼容模式与主页自动翻页采集，无需手动下滑，零第三方费用</p>
+          <h1>剪贴板批量收集</h1>
+          <p>零证书、零系统代理、不修改微信客户端 —— 在微信里随手点「复制链接」，自动去重收集并批量下载</p>
         </div>
         <div class="row">
-          <span class="pill" id="certPill">检测证书中…</span>
-          <button class="btn btn-secondary btn-sm" id="installCertBtn">安装本机证书</button>
-          <button class="btn btn-secondary btn-sm" id="wechatModeBtn" style="display:none">开启微信 4.2 兼容模式</button>
-          <button class="btn btn-primary" id="toggleProxyBtn">开启主页捕获</button>
+          <span class="pill" id="clipStatusPill">未开启监听</span>
+          <button class="btn btn-primary" id="toggleClipBtn">开启剪贴板监听</button>
         </div>
       </div>
 
       <div class="card">
         <div class="row-between">
           <div>
-            <b style="font-size:14.5px" id="proxyTitle">捕获服务未启动</b>
-            <div style="font-size:12.5px;color:var(--muted);margin-top:3px" id="proxySub">点击右上角「开启主页捕获」后，打开电脑版微信进入视频号博主主页即可自动翻页采集。</div>
-            <div class="row" style="margin-top:8px;gap:8px" id="proxyDiagRow">
-              <span class="pill" id="sysProxyPill">系统代理：未开启</span>
-              <span class="pill" id="wechatModePill" style="display:none">微信 4.2 兼容模式</span>
-              <span class="pill" id="mitmHitsPill">已收到视频号请求：0 次</span>
-              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);cursor:pointer;margin-left:4px">
-                <input type="checkbox" id="autoScrollChk" checked style="accent-color:var(--accent);width:15px;height:15px">
-                <span>进入博主主页自动翻页采集（无需手动下滑）</span>
+            <b style="font-size:14.5px" id="clipTitle">剪贴板监听已暂停</b>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:3px" id="clipSub">开启后，在微信里复制任意视频号或公众号链接（或整段转发聊天记录），会自动出现在下方列表。</div>
+            <div class="row" style="margin-top:8px">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer">
+                <input type="checkbox" id="clipAutoChk" style="accent-color:var(--accent);width:15px;height:15px">
+                <span>捕获到新链接后自动加入后台下载队列（边刷边下）</span>
               </label>
             </div>
           </div>
           <div class="row">
-            <button class="btn btn-secondary btn-sm" id="captureSelectAllBtn">全选当前</button>
-            <button class="btn btn-primary btn-sm" id="captureDownloadBtn" disabled>批量下载已选 (0)</button>
-            <button class="btn btn-danger btn-sm" id="captureClearBtn">清空列表</button>
+            <button class="btn btn-secondary btn-sm" id="clipSelectAllBtn">全选当前</button>
+            <button class="btn btn-primary btn-sm" id="clipDownloadBtn" disabled>批量下载已选 (0)</button>
+            <button class="btn btn-danger btn-sm" id="clipClearBtn">清空列表</button>
           </div>
         </div>
         <div class="steps-bar">
-          <div class="step-chip"><b>① 微信 4.2 兼容模式（仅首次）</b><span>若为 Mac/Win 微信 4.2+，点「开启微信 4.2 兼容模式」后完全退出并重启一次微信。</span></div>
-          <div class="step-chip"><b>② 开启主页捕获（授权系统代理）</b><span>开启时会弹出系统代理授权（请先关闭 Clash/VPN 等代理软件避免端口冲突）。</span></div>
-          <div class="step-chip"><b>③ 点开博主主页自动翻页</b><span>在微信点进任意视频号主页，页面右下角会出现「微拾」悬浮条并自动翻页采集。</span></div>
+          <div class="step-chip"><b>① 绿色免信任运行</b><span>不装根证书、不改代理、不索要管理员密码，Mac/Windows 通用。</span></div>
+          <div class="step-chip"><b>② 微信随手复制或转发</b><span>看视频点「复制链接」，或把多条作品转发到「文件传输助手」后整段复制。</span></div>
+          <div class="step-chip"><b>③ 自动去重并发下载</b><span>勾选后一键批量入队，也可开启“捕获后自动下载”免手动确认。</span></div>
         </div>
       </div>
 
-      <div class="row-between" style="margin-bottom:12px" id="captureFilterBar">
-        <div class="row" id="captureAuthorPills"></div>
-        <input class="input" id="captureSearch" placeholder="按标题或作者筛选…" style="width:220px;padding:7px 11px;font-size:13px">
+      <div class="row-between" style="margin-bottom:12px">
+        <div class="tabs" id="clipTabs">
+          <button class="tab active" data-kind="all">全部</button>
+          <button class="tab" data-kind="sph">视频号</button>
+          <button class="tab" data-kind="mp">公众号</button>
+        </div>
+        <input class="input" id="clipSearch" placeholder="按链接或摘要筛选…" style="width:240px;padding:7px 11px;font-size:13px">
       </div>
 
-      <div id="captureGrid"></div>
+      <div class="card" style="padding:0;overflow:hidden" id="clipList"></div>
     </section>
 
     <!-- 3. 公众号整号采集 -->
@@ -456,10 +455,6 @@ video.player{width:100%;max-height:60vh;border-radius:12px;background:#000;displ
               <option value="25600">跳过小于 25 KB 的图片</option>
             </select>
           </div>
-          <div class="field">
-            <label>主页捕获本地代理端口</label>
-            <input class="input" id="cfgProxyPort" type="number" min="1024" max="65535">
-          </div>
         </div>
         <div class="row" style="margin-top:6px">
           <button class="btn btn-primary" id="saveCfgBtn">保存设置</button>
@@ -509,11 +504,10 @@ const state = {
   config: {},
   yuanbao: {configured: false},
   mp: {configured: false},
-  proxy: {running: false, ca_trusted: false, port: 8899},
+  clipboard: {running: false, auto_download: false, count: 0, items: []},
   quickItems: [],
-  captured: [],
-  captureAuthor: "ALL",
-  captureSelected: new Set(),
+  clipFilter: "all",
+  clipSelected: new Set(),
   mpAccount: null,
   mpArticles: [],
   mpNextBegin: 0,
@@ -575,7 +569,7 @@ function switchView(name) {
   state.view = name;
   document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === name));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
-  if (name === "capture") refreshCapture();
+  if (name === "capture") refreshClipboard();
   if (name === "tasks") refreshTasks();
   if (name === "library") refreshLibrary();
   if (name === "settings") fillSettings();
@@ -589,8 +583,12 @@ async function refreshState() {
     state.config = d.config || {};
     state.yuanbao = d.yuanbao || {};
     state.mp = d.mp || {};
-    state.proxy = d.proxy || {};
-    $("verTag").textContent = d.version || "2.0.0";
+    const clip = d.clipboard || {};
+    state.clipboard.running = !!clip.running;
+    state.clipboard.auto_download = !!clip.auto_download;
+    state.clipboard.count = clip.count || 0;
+
+    $("verTag").textContent = d.version || "2.1.0";
     $("quickQuality").value = state.config.quality || "h264";
     $("sideDirBtn").textContent = "目录：" + (state.config.download_dir || "");
     $("sideDirBtn").title = state.config.download_dir || "";
@@ -600,17 +598,17 @@ async function refreshState() {
     $("mpDot").className = "dot " + (state.mp.configured ? "ok" : "warn");
     $("sideMpBtn").textContent = state.mp.configured ? "已登录" : "扫码登录";
 
-    $("proxyDot").style.display = state.proxy.running ? "inline-block" : "none";
-    const cCount = d.capture_count || 0;
-    $("captureBadge").style.display = (!state.proxy.running && cCount > 0) ? "inline-block" : "none";
-    $("captureBadge").textContent = cCount;
+    $("clipDot").style.display = state.clipboard.running ? "inline-block" : "none";
+    const cCount = state.clipboard.count || 0;
+    $("clipBadge").style.display = (!state.clipboard.running && cCount > 0) ? "inline-block" : "none";
+    $("clipBadge").textContent = cCount;
 
     const activeTasks = (d.task_stats?.running || 0) + (d.task_stats?.queued || 0);
     $("taskBadge").style.display = activeTasks > 0 ? "inline-block" : "none";
     $("taskBadge").textContent = activeTasks;
 
     renderMpAuthBar();
-    renderProxyHeader();
+    renderClipHeader();
     if (state.view === "settings") fillSettings();
   } catch (e) {}
 }
@@ -814,178 +812,123 @@ window.enqueueQuickSelected = async () => {
   }
 };
 
-/* 2. WeChat Channels Profile Capture */
-function renderProxyHeader() {
-  const p = state.proxy || {};
-  $("certPill").textContent = p.ca_trusted ? "本机证书已信任" : "本机证书未安装";
-  $("certPill").className = "pill " + (p.ca_trusted ? "ok" : "warn");
-  $("installCertBtn").style.display = p.ca_trusted ? "none" : "inline-flex";
-
-  const wm = p.wechat_mode || {};
-  if (wm.found) {
-    $("wechatModePill").style.display = "inline-flex";
-    $("wechatModePill").textContent = wm.enabled ? "微信 4.2 兼容模式：已开启" : "微信 4.2 兼容模式：未开启（需开启）";
-    $("wechatModePill").className = "pill " + (wm.enabled ? "ok" : "warn");
-    $("wechatModeBtn").style.display = "inline-flex";
-    $("wechatModeBtn").textContent = wm.enabled ? "恢复微信默认模式" : "开启微信 4.2 兼容模式";
-  } else {
-    $("wechatModePill").style.display = "none";
-    $("wechatModeBtn").style.display = "none";
-  }
-
-  $("sysProxyPill").textContent = p.system_proxy ? `系统代理：已生效 (127.0.0.1:${p.port})` : "系统代理：未生效";
-  $("sysProxyPill").className = "pill " + (p.system_proxy ? "ok" : (p.running ? "err" : ""));
-  $("mitmHitsPill").textContent = `已收到视频号请求：${p.mitm_hits || 0} 次`;
-  $("mitmHitsPill").className = "pill " + ((p.mitm_hits || 0) > 0 ? "ok" : "");
-  $("autoScrollChk").checked = p.auto_scroll !== false;
-
-  $("toggleProxyBtn").textContent = p.running ? "停止主页捕获" : "开启主页捕获";
-  $("toggleProxyBtn").className = "btn " + (p.running ? "btn-danger" : "btn-primary");
-  $("proxyTitle").textContent = p.running
-    ? (p.system_proxy ? `正在监听视频号主页（127.0.0.1:${p.port}）` : `代理已监听端口 ${p.port}，但系统代理未生效`)
-    : "捕获服务未启动";
-  $("proxySub").textContent = p.running
-    ? (p.system_proxy
-        ? "打开电脑版微信进入任意视频号博主主页，右下角将出现「微拾」悬浮条并可自动翻页采集。"
-        : "系统代理未能自动开启（可能取消了管理员授权），请重新点击开关并同意授权，或手动将系统 HTTPS 代理设为 127.0.0.1:" + p.port)
-    : "点击右上角「开启主页捕获」后，打开电脑版微信进入视频号博主主页即可自动翻页采集。";
+/* 2. Clipboard Batch Collector */
+function renderClipHeader() {
+  const c = state.clipboard || {};
+  $("clipStatusPill").textContent = c.running ? "正在监听剪贴板" : "未开启监听";
+  $("clipStatusPill").className = "pill " + (c.running ? "ok" : "");
+  $("toggleClipBtn").textContent = c.running ? "停止剪贴板监听" : "开启剪贴板监听";
+  $("toggleClipBtn").className = "btn " + (c.running ? "btn-danger" : "btn-primary");
+  $("clipAutoChk").checked = !!c.auto_download;
+  $("clipTitle").textContent = c.running ? `正在监听系统剪贴板（已收集 ${c.count || 0} 条链接）` : "剪贴板监听已暂停";
+  $("clipSub").textContent = c.running
+    ? (c.auto_download
+        ? "在微信里点「复制链接」后，微拾会自动去重并立即加入后台下载队列。"
+        : "在微信里点「复制链接」（或从文件传输助手整段复制多条链接），会自动汇入下方列表。")
+    : "开启后，在微信里复制任意视频号或公众号链接（或整段转发聊天记录），会自动出现在下方列表。";
 }
 
-$("wechatModeBtn").onclick = async () => {
-  const enable = !(state.proxy?.wechat_mode?.enabled);
+$("toggleClipBtn").onclick = async () => {
+  const running = !!state.clipboard.running;
   try {
-    const d = await api("/api/capture/wechat-mode", {enable});
-    state.proxy = d.proxy || state.proxy;
-    renderProxyHeader();
-    toast(d.message || "已更新微信兼容模式", d.ok ? "ok" : "err");
-  } catch (e) {
-    toast(e.message, "err");
-  }
+    const d = await api(running ? "/api/clipboard/stop" : "/api/clipboard/start", {auto_download: $("clipAutoChk").checked});
+    state.clipboard = d;
+    renderClipHeader();
+    renderClipList();
+    refreshState();
+    toast(running ? "已停止剪贴板监听" : "已开启剪贴板监听，去微信点「复制链接」即可自动收集", "ok");
+  } catch (e) { toast(e.message, "err"); }
 };
 
-$("autoScrollChk").onchange = async e => {
+$("clipAutoChk").onchange = async e => {
   try {
-    const d = await api("/api/capture/auto-scroll", {enabled: e.target.checked});
-    state.proxy = d.proxy || state.proxy;
-    toast(e.target.checked ? "已开启：进入博主主页自动翻页采集" : "已改为手动点击悬浮条开始翻页", "ok");
+    const d = await api("/api/clipboard/auto", {enabled: e.target.checked});
+    state.clipboard = d;
+    renderClipHeader();
+    toast(e.target.checked ? "已开启：捕获新链接后自动加入下载队列" : "已改为先收集到列表，手动勾选下载", "ok");
   } catch (err) {}
 };
 
-$("installCertBtn").onclick = async () => {
-  const btn = $("installCertBtn");
-  btn.disabled = true; btn.textContent = "等待系统授权…";
+async function refreshClipboard() {
   try {
-    const d = await api("/api/capture/cert/install", {});
-    state.proxy = d.proxy || state.proxy;
-    renderProxyHeader();
-    toast(d.message || (d.ok ? "证书安装成功" : "证书安装失败"), d.ok ? "ok" : "err");
-  } catch (e) {
-    toast(e.message, "err");
-  } finally {
-    btn.disabled = false; btn.textContent = "安装本机证书";
-  }
-};
-
-$("toggleProxyBtn").onclick = async () => {
-  const running = !!state.proxy.running;
-  try {
-    const d = await api(running ? "/api/capture/stop" : "/api/capture/start", {});
-    state.proxy = d.proxy || {};
-    renderProxyHeader();
-    refreshState();
-    toast(running ? "已停止捕获并恢复系统网络代理" : "已开启主页捕获，请打开电脑版微信浏览博主主页", "ok");
-  } catch (e) {
-    toast(e.message, "err");
-  }
-};
-
-async function refreshCapture() {
-  try {
-    const d = await api("/api/capture/status");
-    state.proxy = d.proxy || {};
-    state.captured = d.items || [];
-    renderProxyHeader();
-    renderCaptureGrid();
+    const d = await api("/api/clipboard/status");
+    state.clipboard = d;
+    renderClipHeader();
+    renderClipList();
   } catch (e) {}
 }
 
-function filteredCaptured() {
-  const q = ($("captureSearch").value || "").trim().toLowerCase();
-  return state.captured.filter(it => {
-    if (state.captureAuthor !== "ALL" && it.author !== state.captureAuthor) return false;
-    if (q && !(it.title.toLowerCase().includes(q) || it.author.toLowerCase().includes(q))) return false;
+function filteredClipItems() {
+  const q = ($("clipSearch").value || "").trim().toLowerCase();
+  return (state.clipboard.items || []).filter(it => {
+    if (state.clipFilter !== "all" && it.kind !== state.clipFilter) return false;
+    if (q && !(it.url.toLowerCase().includes(q) || (it.snippet || "").toLowerCase().includes(q))) return false;
     return true;
   });
 }
 
-function renderCaptureGrid() {
-  const counts = {};
-  for (const it of state.captured) counts[it.author] = (counts[it.author] || 0) + 1;
-  let pills = `<button class="pill ${state.captureAuthor === "ALL" ? "ok" : ""}" style="cursor:pointer" onclick="setCaptureAuthor('ALL')">全部作者 (${state.captured.length})</button>`;
-  for (const [author, cnt] of Object.entries(counts)) {
-    pills += `<button class="pill ${state.captureAuthor === author ? "ok" : ""}" style="cursor:pointer" onclick="setCaptureAuthor(${JSON.stringify(author)})">${esc(author)} (${cnt})</button>`;
-  }
-  $("captureAuthorPills").innerHTML = pills;
-
-  const list = filteredCaptured();
-  const selCount = list.filter(i => state.captureSelected.has(i.id)).length;
-  $("captureDownloadBtn").disabled = selCount === 0;
-  $("captureDownloadBtn").textContent = `批量下载已选 (${selCount})`;
+function renderClipList() {
+  const list = filteredClipItems();
+  const selCount = list.filter(i => state.clipSelected.has(i.url)).length;
+  $("clipDownloadBtn").disabled = selCount === 0;
+  $("clipDownloadBtn").textContent = `批量下载已选 (${selCount})`;
 
   if (!list.length) {
-    $("captureGrid").innerHTML = `<div class="card empty"><b>暂未捕获到视频</b>开启捕获后，在电脑版微信打开视频号博主主页并向下滑动，视频会自动实时出现在这里。</div>`;
+    $("clipList").innerHTML = `<div class="empty"><b>还没有收集到链接</b>点击右上角「开启剪贴板监听」，在微信里看到喜欢的视频号或公众号文章时点一下「复制链接」即可。</div>`;
     return;
   }
-  $("captureGrid").innerHTML = `<div class="media-grid">` + list.map(it => {
-    const on = state.captureSelected.has(it.id);
-    return `<div class="media-card ${on ? "selected" : ""}">
-      <div class="thumb-box" onclick="toggleCaptureItem(${JSON.stringify(it.id)})">
-        ${it.cover_url ? `<img src="${imgProxy(it.cover_url)}" loading="lazy">` : `<div class="thumb-placeholder">视频封面</div>`}
-        <span class="thumb-tag">${it.decode_key ? "自动解密" : "直链"}</span>
-        ${it.duration ? `<span class="thumb-dur">${fmtDur(it.duration)}</span>` : ""}
-        <input class="thumb-check" type="checkbox" ${on ? "checked" : ""} onclick="event.stopPropagation();toggleCaptureItem(${JSON.stringify(it.id)})">
+  $("clipList").innerHTML = list.map(it => {
+    const on = state.clipSelected.has(it.url);
+    const kindPill = it.kind === "mp" ? '<span class="pill album">公众号</span>' : '<span class="pill ok">视频号</span>';
+    const statusPill = it.enqueued ? '<span class="pill ok">已入队</span>' : '<span class="pill">待下载</span>';
+    return `<div class="article-row">
+      <input type="checkbox" ${on ? "checked" : ""} onchange="toggleClipItem(${JSON.stringify(it.url)}, this.checked)" style="width:17px;height:17px;accent-color:var(--accent)">
+      <div class="article-info">
+        <div class="article-title">${esc(it.snippet || it.url)}</div>
+        <div class="article-sub">${kindPill} ${statusPill} <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.url)}</span></div>
       </div>
-      <div class="media-body">
-        <div class="media-title" title="${esc(it.title)}">${esc(it.title)}</div>
-        <div class="media-meta">
-          <span>${esc(it.author)}</span>
-          <button class="btn btn-secondary btn-sm" onclick="downloadCapturedOne(${JSON.stringify(it.id)})">下载</button>
-        </div>
+      <div class="row">
+        <button class="btn btn-secondary btn-sm" onclick="downloadClipOne(${JSON.stringify(it.url)})">下载</button>
+        <button class="btn btn-secondary btn-sm" onclick="removeClipOne(${JSON.stringify(it.url)})">移除</button>
       </div>
     </div>`;
-  }).join("") + `</div>`;
+  }).join("");
 }
-window.setCaptureAuthor = a => { state.captureAuthor = a; renderCaptureGrid(); };
-window.toggleCaptureItem = id => {
-  if (state.captureSelected.has(id)) state.captureSelected.delete(id);
-  else state.captureSelected.add(id);
-  renderCaptureGrid();
+
+document.querySelectorAll("#clipTabs .tab").forEach(b => b.onclick = () => {
+  state.clipFilter = b.dataset.kind;
+  document.querySelectorAll("#clipTabs .tab").forEach(t => t.classList.toggle("active", t === b));
+  renderClipList();
+});
+$("clipSearch").oninput = renderClipList;
+window.toggleClipItem = (u, v) => { v ? state.clipSelected.add(u) : state.clipSelected.delete(u); renderClipList(); };
+$("clipSelectAllBtn").onclick = () => {
+  const list = filteredClipItems();
+  const allOn = list.length && list.every(i => state.clipSelected.has(i.url));
+  list.forEach(i => allOn ? state.clipSelected.delete(i.url) : state.clipSelected.add(i.url));
+  renderClipList();
 };
-$("captureSearch").oninput = renderCaptureGrid;
-$("captureSelectAllBtn").onclick = () => {
-  const list = filteredCaptured();
-  const allOn = list.length && list.every(i => state.captureSelected.has(i.id));
-  list.forEach(i => allOn ? state.captureSelected.delete(i.id) : state.captureSelected.add(i.id));
-  renderCaptureGrid();
+$("clipClearBtn").onclick = async () => {
+  const d = await api("/api/clipboard/clear", {});
+  state.clipboard = d; state.clipSelected.clear();
+  renderClipHeader(); renderClipList(); refreshState();
 };
-$("captureClearBtn").onclick = async () => {
-  await api("/api/capture/clear", {});
-  state.captured = []; state.captureSelected.clear(); state.captureAuthor = "ALL";
-  renderCaptureGrid(); refreshState();
+window.removeClipOne = async url => {
+  const d = await api("/api/clipboard/remove", {url});
+  state.clipboard = d; state.clipSelected.delete(url);
+  renderClipHeader(); renderClipList(); refreshState();
 };
-window.downloadCapturedOne = async id => {
-  const item = state.captured.find(i => i.id === id);
-  if (!item) return;
-  await api("/api/tasks/enqueue", {items: [{...item, task_type: "captured_video"}]});
-  toast("已加入下载队列", "ok");
-  refreshState();
+window.downloadClipOne = async url => {
+  await api("/api/clipboard/download", {urls: [url], quality: $("quickQuality").value});
+  toast("已加入后台下载队列", "ok");
+  refreshClipboard(); refreshState();
 };
-$("captureDownloadBtn").onclick = async () => {
-  const chosen = filteredCaptured().filter(i => state.captureSelected.has(i.id));
-  if (!chosen.length) return;
-  await api("/api/tasks/enqueue", {items: chosen.map(i => ({...i, task_type: "captured_video"}))});
-  toast(`已将 ${chosen.length} 条视频加入下载队列`, "ok");
-  refreshState();
+$("clipDownloadBtn").onclick = async () => {
+  const urls = filteredClipItems().filter(i => state.clipSelected.has(i.url)).map(i => i.url);
+  if (!urls.length) return;
+  await api("/api/clipboard/download", {urls, quality: $("quickQuality").value});
+  toast(`已将 ${urls.length} 条链接加入下载队列`, "ok");
+  refreshClipboard(); refreshState();
   switchView("tasks");
 };
 
@@ -1259,7 +1202,6 @@ function fillSettings() {
   $("cfgQuality").value = state.config.quality || "h264";
   $("cfgConcurrency").value = String(state.config.concurrency || 2);
   $("cfgMinImg").value = String(state.config.min_image_bytes ?? 4096);
-  $("cfgProxyPort").value = String(state.config.proxy_port || 8899);
 }
 $("setYbQrBtn").onclick = () => openQrModal("yuanbao");
 $("setYbClearBtn").onclick = async () => { await api("/api/auth/yuanbao/clear", {}); toast("已清除元宝登录态", "ok"); refreshState(); };
@@ -1285,7 +1227,6 @@ $("saveCfgBtn").onclick = async () => {
       quality: $("cfgQuality").value,
       concurrency: Number($("cfgConcurrency").value),
       min_image_bytes: Number($("cfgMinImg").value),
-      proxy_port: Number($("cfgProxyPort").value),
     });
     toast("设置已保存", "ok");
     refreshState();
@@ -1296,9 +1237,9 @@ $("saveCfgBtn").onclick = async () => {
 refreshState();
 setInterval(() => {
   refreshState();
-  if (state.view === "capture" && state.proxy.running) refreshCapture();
+  if (state.view === "capture" && state.clipboard.running) refreshClipboard();
   if (state.view === "tasks") refreshTasks();
-}, 2000);
+}, 1500);
 </script>
 </body>
 </html>
