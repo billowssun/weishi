@@ -1025,7 +1025,7 @@ function renderMpCandidates(list) {
 window.pickMpCandidate = async c => {
   $("mpCandidates").innerHTML = "";
   try {
-    const d = await api("/api/mp/articles", {biz: c.biz, begin: 0, count: 10});
+    const d = await api("/api/mp/articles", {biz: c.biz, begin: 0, count: 5});
     state.mpAccount = c;
     state.mpArticles = d.items || [];
     state.mpNextBegin = d.next_begin || 0;
@@ -1095,7 +1095,7 @@ window.loadMoreMp = async () => {
   const btn = $("mpLoadMoreBtn");
   if (btn) { btn.disabled = true; btn.textContent = "加载中…"; }
   try {
-    const d = await api("/api/mp/articles", {biz: state.mpAccount.biz, begin: state.mpNextBegin, count: 10});
+    const d = await api("/api/mp/articles", {biz: state.mpAccount.biz, begin: state.mpNextBegin, count: 5});
     const seen = new Set(state.mpArticles.map(a => a.url));
     for (const it of (d.items || [])) if (!seen.has(it.url)) state.mpArticles.push(it);
     state.mpNextBegin = d.next_begin || state.mpNextBegin;

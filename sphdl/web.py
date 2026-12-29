@@ -299,7 +299,7 @@ def make_handler(app: App):
                 elif path == "/api/mp/articles":
                     biz = str(body.get("biz") or "").strip()
                     begin = int(body.get("begin") or 0)
-                    count = int(body.get("count") or 10)
+                    count = int(body.get("count") or 5)
                     res = fetch_mp_articles(biz, begin=begin, count=count)
                     self._send_json({"ok": True, **res})
                 # 剪贴板批量收集器
@@ -416,7 +416,7 @@ def make_handler(app: App):
                         info["avatar"] = cands[0].get("avatar") or ""
                 if not biz:
                     raise SphError("已识别文章但未取得公众号标识（biz），请尝试直接输入公众号名称搜索")
-                page = fetch_mp_articles(biz, begin=0, count=10)
+                page = fetch_mp_articles(biz, begin=0, count=5)
                 self._send_json({"ok": True, "mode": "account", "account": info, "page": page})
                 return
             candidates = search_mp_accounts(raw, count=8)

@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import tempfile
+import threading
 import time
 import urllib.request
 from contextlib import contextmanager
@@ -23,6 +24,8 @@ MP = "mp.weixin.qq.com"
 HOSTS = {MP, "channels.weixin.qq.com", "weixin.qq.com"}
 LINK = re.compile(r'https?://[^\s<>"\'，。；、）]+', re.I)
 _QPIC_RE = re.compile(r"^https://(?:mmbiz(?:pic|video)?|mmbiz[0-9]+|mmbizpicnew)\.qpic\.cn/", re.I)
+_ARTICLE_PACE_LOCK = threading.Lock()
+_ARTICLE_LAST_FETCH = 0.0
 
 
 def trusted(url: str) -> bool:
@@ -113,7 +116,13 @@ def browser_directory():
 
 
 def _fast_parse_article_html(url: str) -> dict | None:
-    """优先直接 HTTP 抓取公众号文章源码，速度比启动浏览器快 10 倍。"""
+    """优先直接 HTTP 抓取公众号文章源码，速度比启动浏览器快 10 倍，并自动节流防风控。"""
+    global _ARTICLE_LAST_FETCH
+    with _ARTICLE_PACE_LOCK:
+        now = time.time()
+        if _ARTICLE_LAST_FETCH > 0 and now - _ARTICLE_LAST_FETCH < 1.5:
+            time.sleep(1.5 - (now - _ARTICLE_LAST_FETCH))
+        _ARTICLE_LAST_FETCH = time.time()
     req = urllib.request.Request(
         url,
         headers={

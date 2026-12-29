@@ -33,6 +33,14 @@ MP_COOKIE_PATH = CONFIG_DIR / "mp.cookie.json"
 MP_HOST = "https://mp.weixin.qq.com"
 LOGIN_TIMEOUT = 180
 
+# 公众号后台接口全局节流与短期缓存，防止触发微信 ret=200013 频控
+_MP_API_LOCK = threading.Lock()
+_MP_LAST_CALL = 0.0
+_MP_MIN_INTERVAL = 3.5
+_MP_COOLDOWN_UNTIL = 0.0
+_MP_CACHE: dict[tuple, tuple[float, object]] = {}
+_MP_CACHE_TTL = 600.0
+
 _TOKEN_RE = re.compile(r"[?&]token=(\d+)")
 _BIZ_PATTERNS = (
     re.compile(r'var\s+biz\s*=\s*["\']([A-Za-z0-9+/=_-]{6,64})["\']'),
@@ -81,6 +89,8 @@ def save_mp_auth(token: str, cookie: str, nickname: str = "") -> dict:
 
 
 def clear_mp_auth() -> None:
+    global _MP_COOLDOWN_UNTIL
+    _MP_COOLDOWN_UNTIL = 0.0
     if MP_COOKIE_PATH.exists():
         MP_COOKIE_PATH.unlink()
 
@@ -97,6 +107,22 @@ def mp_auth_status() -> dict:
 
 
 def _mp_get_json(path: str, params: dict, auth: dict) -> dict:
+    global _MP_LAST_CALL, _MP_COOLDOWN_UNTIL
+    cache_key = (path, tuple(sorted((k, str(v)) for k, v in params.items() if k != "token")))
+    now = time.time()
+    with _MP_API_LOCK:
+        cached = _MP_CACHE.get(cache_key)
+        if cached and now - cached[0] < _MP_CACHE_TTL:
+            return cached[1]
+        if now < _MP_COOLDOWN_UNTIL:
+            wait_s = int(_MP_COOLDOWN_UNTIL - now) + 1
+            raise SphError(f"微信公众号后台正在冷却防限流中，请 {wait_s} 秒后再试（避免连续点击延长限流）")
+        # 全局节流：保证每次调用公众号后台接口至少间隔 3.5 秒
+        elapsed = now - _MP_LAST_CALL
+        if _MP_LAST_CALL > 0 and elapsed < _MP_MIN_INTERVAL:
+            time.sleep(_MP_MIN_INTERVAL - elapsed)
+        _MP_LAST_CALL = time.time()
+
     query = urllib.parse.urlencode(params)
     url = f"{MP_HOST}{path}?{query}"
     req = urllib.request.Request(
@@ -128,10 +154,17 @@ def _mp_get_json(path: str, params: dict, auth: dict) -> dict:
         if ret in (200003, 200040):
             raise LoginExpired("公众号后台登录已过期，请重新扫码登录")
         if ret == 200013:
-            raise SphError("请求过于频繁，微信临时限流，请等待 30 秒后再翻页")
+            with _MP_API_LOCK:
+                _MP_COOLDOWN_UNTIL = time.time() + 60.0
+            raise SphError("微信触发了公众号后台频率限制（ret=200013）。已自动进入 60 秒防限流冷却，请稍等 1 分钟后再翻页（或切换另一个个人订阅号扫码）")
         if ret != 0:
             err_msg = base_resp.get("err_msg") or f"错误码 {ret}"
             raise SphError(f"公众号后台返回错误：{err_msg}")
+
+    with _MP_API_LOCK:
+        _MP_CACHE[cache_key] = (time.time(), data)
+        if len(_MP_CACHE) > 200:
+            _MP_CACHE.clear()
     return data
 
 
@@ -232,7 +265,7 @@ def search_mp_accounts(query: str, count: int = 8) -> list[dict]:
     return results
 
 
-def fetch_mp_articles(biz: str, begin: int = 0, count: int = 10) -> dict:
+def fetch_mp_articles(biz: str, begin: int = 0, count: int = 5) -> dict:
     """分页拉取指定公众号（fakeid/biz）的历史文章与贴图相册列表。"""
     auth = load_mp_auth()
     if not auth:
